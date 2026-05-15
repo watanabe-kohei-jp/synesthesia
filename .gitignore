@@ -1,0 +1,13 @@
+# 生成物（容量が大きいため git 管理外）
+outputs/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db

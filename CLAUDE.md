@@ -10,13 +10,14 @@ latent space を直接触るマルチモーダルAIの自由研究。
 
 ## 作業環境
 
-- GPU: Kaggle 無料枠（T4 ×2）。ローカルPCはブラウザのみ
+- GPU: Kaggle 無料枠（T4 単体で十分。本プロジェクトは推論中心でマルチGPU不要）。ローカルPCはブラウザのみ
 - ローカルでは notebooks/ の閲覧・編集、learnings/ へのメモ、git管理を行う
 - 重い計算はすべて Kaggle 側
+- モデル重みは一度DLしたら Kaggle Dataset 化し、以降アタッチして再DLを避ける（環境選定の判断は learnings/2026-05-16_kaggle-environment-decision.md 参照）
 
 ## ワークフロー
 
-1. Kaggle で Notebook を作成・実験（Settings で GPU T4 ×2 を有効化）
+1. Kaggle で Notebook を作成・実験（Settings で GPU T4 を有効化）
 2. File > Download .ipynb で notebooks/ に保存
 3. 学び・気づきを learnings/YYYY-MM-DD_*.md に記録
 4. git commit（outputs/ は .gitignore で除外済み）

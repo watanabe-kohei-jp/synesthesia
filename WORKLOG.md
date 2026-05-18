@@ -53,17 +53,18 @@
 - ✅ 目標「a dog barking」へ コサイン類似度が 0.05 → 0.55 へ着実に上昇
 - 詰まりどころ: S&Hリポは古い diffusers 前提で依存地獄 → 手法だけ借りて最新環境で組み直し
 
-## Phase 5 — ベクトル→3Dモデル生成（Shap-E）【進行中】
+## Phase 5 — ベクトル→3Dモデル生成（Shap-E）
 
 `notebooks/phase5_imagebind_shape.ipynb`
 
-- 方針 B（ImageBind→3D 忠実ルート＝guidance方式）を選択
-- **調査で判明**: Shap-E のレンダラは `@torch.no_grad()` で固定され微分不可。
-  guidance（生成中に審判して latent を勾配更新）は実装非現実的・参照実装も無い
-- 代わりに**二段経路**（ImageBindベクトル → unCLIP → 画像 → Shap-E img2img → 3D）の
-  v1 を Kaggle に投入。ただしこれは選んだ B（guidance）とは別物で、3D化のステップが
-  ImageBind ベクトルに触れないため**忠実度は Phase 3・4 より劣る**（要再判断）
-- 方針未確定: 真の B（guidance）に挑むか、二段を現実解として受け入れるか
+- 方針 B（ImageBind→3D 忠実ルート＝guidance方式）を選択したが、**調査で実装不可能と判明**:
+  Shap-E のレンダラは `@torch.no_grad()` で固定され微分不可・参照実装も無い
+- よって**二段経路**（ImageBindベクトル → unCLIP → 画像 → Shap-E img2img → 3D）で実施
+- ✅ パイプラインは端から端まで動作。テキスト「a red apple」→ 赤い丸い3Dオブジェクト
+  （GIF・PLY 出力）。ただし品質は粗い blob レベル
+- 制約（正直に）: 二段経路は3D化のステップがベクトルに直接触れないため、
+  Phase 3（直接）・Phase 4（guidance）より**忠実度は劣る**。Shap-E では真の
+  guidance が実装不可能なための現実解
 
 ---
 
@@ -73,7 +74,7 @@
 |---|---|
 | モデルごとに空間は別 | 異なるモデルのベクトルは互換性ゼロ |
 | エンコードと生成は別能力 | ImageBind は理解専用。生成には別のデコーダが要る |
-| 直接 vs guidance | 空間が整合すれば直接渡せる（Phase 3）。不整合なら審判役で誘導（Phase 4）。3Dは経路が塞がれ両方困難（Phase 5）|
+| 直接 vs guidance vs 二段 | 空間が整合すれば直接渡せる（Phase 3）。不整合なら審判役で誘導（Phase 4）。経路が塞がれていれば別モダリティ経由の二段（Phase 5）|
 | gated は 401 | gated モデルは「存在するが要認証」。404ではない |
 | 古いリポジトリ | そのまま動かすより、手法だけ借りて最新環境で組み直す方が確実 |
 | 検証の徹底 | HF API の生ステータスや Codex の独立検証で裏を取る |

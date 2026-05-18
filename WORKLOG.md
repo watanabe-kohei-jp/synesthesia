@@ -1,9 +1,9 @@
-# synesthesia 作業記録（Phase 1〜4）
+# synesthesia 作業記録（Phase 1〜5）
 
-期間: 2026-05-15 〜 2026-05-17
+期間: 2026-05-15 〜 2026-05-18（Phase 5 進行中）
 
 「1つの意味ベクトルから、画像・音声・動画・3Dを引き出す」を手を動かして体感する
-自由研究プロジェクト。ImageBind を共通エンコーダの軸に、Phase 1〜4 を実施した。
+自由研究プロジェクト。ImageBind を共通エンコーダの軸に進めている。
 
 ---
 
@@ -24,46 +24,46 @@
 `notebooks/phase1_imagebind.ipynb`
 
 - ImageBind `imagebind_huge` でテキスト「apple」を **1024次元ベクトル**に変換
-- L2ノルム ≈ 100（ImageBind は埋め込みを固定の大きさに正規化）
-- テキスト「apple」⇄ りんご画像 のコサイン類似度 **0.316** — 別モダリティでも同概念は正の相関
+- L2ノルム ≈ 100 / テキスト「apple」⇄ りんご画像 のコサイン類似度 **0.316**
 - 詰まりどころ: P100非対応 → CPU実行 / Wikimedia の画像DLは User-Agent 必須
 
 ## Phase 2 — マルチモーダル類似度（ImageBind）
 
 `notebooks/phase2_imagebind_similarity.ipynb`
 
-- 7概念（果物/動物/乗り物）+ りんご画像で 8×8 コサイン類似度行列を作成（T4 GPU）
-- ✅ クロスモーダルは明快: 画像りんご → テキスト「apple」が類似度1位
-- ⚠️ テキスト同士は綺麗にクラスタ化しない（apple は orange より cat に近い等）→ 順位で見るべき
-- 📏 モダリティ内（0.4〜0.8）とモダリティ間（0.1〜0.3）でスケールが異なる
+- 7概念 + りんご画像で 8×8 コサイン類似度行列（T4 GPU）
+- ✅ クロスモーダルは明快（画像りんご→テキスト「apple」が1位）
+- ⚠️ テキスト同士は綺麗にクラスタ化しない / モダリティ内(0.4〜0.8)とモダリティ間(0.1〜0.3)でスケールが違う
 
 ## Phase 3 — ベクトル→画像生成（ImageBind → Stable unCLIP）
 
 `notebooks/phase3_imagebind_unclip.ipynb`
 
-- ImageBind の共通ベクトルを Stable unCLIP に**直接渡して**画像生成（学習不要）
-- 最終モデル: `diffusers/stable-diffusion-2-1-unclip-i2i-h`（diffusers公式org・非gated・ViT-H）
-- ✅ 画像→画像: 写実的な赤りんご / テキスト→画像: 赤りんご（文字ノイズの名残）
-- ✅ apple↔orange のベクトル補間で色が連続変化
-- 詰まりどころ（5回の試行）:
-  1. モデルが gated（401）→ 非gated版を探索
-  2. 生成が全破綻 → 真因は L2正規化。unCLIP-H は生スケール埋め込み前提
-  3. ミラー版で成功
-  4. モデル再調査（HF API + Codex）で公式org版に到達
-  5. fp16 で画像が真っ黒（SD2.1 VAE の NaN バグ）→ fp32 で解決
+- ImageBind の生ベクトルを Stable unCLIP に**直接渡して**画像生成（学習不要）
+- 最終モデル: `diffusers/stable-diffusion-2-1-unclip-i2i-h`（diffusers公式org・非gated・fp32）
+- ✅ 画像→画像: 写実的な赤りんご / テキスト→画像: 赤りんご / 補間で色が連続変化
+- 詰まりどころ（5回の試行）: gated(401) / L2正規化で破綻 / fp16でVAEが真っ黒 等
 
 ## Phase 4 — ベクトル→音声生成（ImageBind guidance + AudioLDM）
 
 `notebooks/phase4_imagebind_audioldm.ipynb`
 
-- 手法: Seeing and Hearing (CVPR2024) の guidance 方式（追加学習なし）
-- AudioLDM の拡散ループ後半で、生成中の音声を ImageBind に通し、目標ベクトルとの
-  コサイン loss で latent を勾配降下更新
-- 実装: 最新 diffusers 内蔵の AudioLDMPipeline + ImageBind + 自前 guidance ループ
+- 手法: Seeing and Hearing(CVPR2024) の **guidance 方式**（追加学習なし）
+- 最新 diffusers の AudioLDM + ImageBind + 自前 guidance ループ
 - ✅ 目標「a dog barking」へ コサイン類似度が 0.05 → 0.55 へ着実に上昇
-- 詰まりどころ（2回の試行）:
-  1. S&H リポジトリが古い diffusers 0.21 前提で import 失敗（依存地獄）
-  2. リポジトリは捨て、手法だけ借りて最新環境で組み直し → 成功
+- 詰まりどころ: S&Hリポは古い diffusers 前提で依存地獄 → 手法だけ借りて最新環境で組み直し
+
+## Phase 5 — ベクトル→3Dモデル生成（Shap-E）【進行中】
+
+`notebooks/phase5_imagebind_shape.ipynb`
+
+- 方針 B（ImageBind→3D 忠実ルート＝guidance方式）を選択
+- **調査で判明**: Shap-E のレンダラは `@torch.no_grad()` で固定され微分不可。
+  guidance（生成中に審判して latent を勾配更新）は実装非現実的・参照実装も無い
+- 代わりに**二段経路**（ImageBindベクトル → unCLIP → 画像 → Shap-E img2img → 3D）の
+  v1 を Kaggle に投入。ただしこれは選んだ B（guidance）とは別物で、3D化のステップが
+  ImageBind ベクトルに触れないため**忠実度は Phase 3・4 より劣る**（要再判断）
+- 方針未確定: 真の B（guidance）に挑むか、二段を現実解として受け入れるか
 
 ---
 
@@ -71,20 +71,52 @@
 
 | 学び | 内容 |
 |---|---|
-| モデルごとに空間は別 | 異なるモデルのベクトルは互換性ゼロ。翻訳不能な別言語 |
-| エンコードと生成は別能力 | ImageBind は理解（encode）専用。生成には別のデコーダが要る |
-| 直接 vs guidance | 空間が整合すれば直接渡せる（Phase 3）。不整合なら審判役で誘導（Phase 4）|
-| gated は 401 | gated モデルは「存在するが要認証」。404（不在）ではない |
-| 古いリポジトリ | 研究リポをそのまま動かすより、手法だけ借りて最新環境で組み直す方が確実 |
-| 検証の徹底 | 思い込みを避け、HF API の生ステータスや Codex の独立検証で裏を取る |
+| モデルごとに空間は別 | 異なるモデルのベクトルは互換性ゼロ |
+| エンコードと生成は別能力 | ImageBind は理解専用。生成には別のデコーダが要る |
+| 直接 vs guidance | 空間が整合すれば直接渡せる（Phase 3）。不整合なら審判役で誘導（Phase 4）。3Dは経路が塞がれ両方困難（Phase 5）|
+| gated は 401 | gated モデルは「存在するが要認証」。404ではない |
+| 古いリポジトリ | そのまま動かすより、手法だけ借りて最新環境で組み直す方が確実 |
+| 検証の徹底 | HF API の生ステータスや Codex の独立検証で裏を取る |
+
+## 技術理解メモ（生成モデルの基礎）
+
+Phase 3〜5 の過程で整理した概念:
+
+- **VAE は「生成役」ではなく「圧縮・展開役」**。生成の中核は拡散モデル。
+  `拡散モデルが latent を作る → VAE が latent ⇄ 実際の画像/音声 を変換`
+- **latent と 意味ベクトルは別物**。
+  - 意味ベクトル = ImageBind の1024次元、意味の「要約」、構造なし
+  - latent = 生成モデルの「作りかけの下書き」、時間/空間の構造あり、数千次元
+- **guidance = 勾配で latent を少しずつ目標へ動かす**処理。Phase 4 の
+  コサイン類似度 0.05→0.55 は「下書きを少しずつ動かして目標へ寄せた」記録。
+- **`@torch.no_grad()`** = 勾配の「あと戻り記録」を残さないモード。Shap-E の
+  レンダラがこれで固定 → 生成物から latent へ戻れず guidance が成立しない。
+- **生成モデルの流派**: GAN（ほぼ引退）/ VAE（圧縮器として現役）/
+  拡散（現在の主流）/ 自己回帰＝トークン生成（復権中）/ Flow系（最新）。
+- OpenAI / Google の画像・動画・3D 生成は**拡散モデルが主流**、自己回帰が復権中。
+  フロンティア商用モデル（GPT Image 2 等）は**アーキテクチャを非公開**。
+
+## Unified Multimodal — 研究最前線とこのプロジェクトの位置づけ
+
+- 「1つのモデルで全モダリティを理解・生成する」は **Unified Multimodal
+  Understanding and Generation** という研究分野として活発（サーベイ arXiv:2505.02567）。
+- 中核課題: 自己回帰（推論・テキスト）と拡散（高品質画像）を1枠組みに**融合**する。
+- Google は「1モデルでネイティブ生成」を志向、OpenAI は今もモデルを分離。
+- **EBind**（arXiv:2511.14229）= 画像・動画・音声・テキスト・**3D** を束ねる
+  次世代エンコーダ。ImageBind の発展形（3Dを含む共通空間）。
+- → synesthesia の継ぎ接ぎ構成（ImageBind＋個別生成器＋橋渡し）は「**統合前**」の
+  アーキテクチャ。研究は分断の統合へ収束中。**分断を手で味わったこと自体が学び**。
+
+---
 
 ## 成果物
 
-- ノートブック 4本（`notebooks/`）
+- ノートブック 5本（`notebooks/`）※Phase 5 は進行中
 - 学びの記録（`learnings/`）
-- 生成物（`outputs/`、git管理外）: Phase 3 画像、Phase 4 音声
-- PR #1〜#7 すべてマージ済み
+- 生成物（`outputs/`、git管理外）: Phase 3 画像 / Phase 4 音声
+- PR #1〜#8 マージ済み
 
-## 次の予定
+## 今後
 
-- Phase 5: ベクトル→3Dモデル生成（Shap-E）
+- Phase 5 の方針確定（真のguidance か 二段経路か）
+- 記事化するなら「継ぎ接ぎ → 統合への流れ」を芯に

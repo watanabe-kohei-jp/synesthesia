@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>synesthesia — 各 Phase で何をやっているか</title>
+<meta name="description" content="1つの意味ベクトルから画像・音声・3Dを引き出す自由研究 synesthesia の、Phase 1〜6 の概要スライド。">
+
+<link rel="stylesheet" href="shared/theme.css">
+<script src="shared/deck-stage.js"></script>
+<script src="shared/progress-strip.js" defer></script>
+</head>
+<body>
+
+<deck-stage width="1920" height="1080">
+
+  <!-- 1 — 表紙 -->
+  <section data-label="Cover — synesthesia">
+    <div class="cover">
+      <div class="cover-eyebrow">自由研究プロジェクト · Phase 1〜6 概要</div>
+      <h1 class="cover-title">synesthesia</h1>
+      <p class="cover-subtitle">
+        「りんご」という意味を1つのベクトルにして、<br>
+        そこから画像・音・3Dを生み出す——を手を動かして体験した記録。
+      </p>
+    </div>
+    <div class="brand">
+      <span>synesthesia</span>
+      <span>2026</span>
+    </div>
+  </section>
+
+  <!-- 2 — プロジェクトの問い -->
+  <section data-label="問い — すべてはベクトル">
+    <div class="meta-line">
+      <span><span class="accent">導入</span> · プロジェクトの問い</span>
+      <span>02 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">このプロジェクトの問い</div>
+      <h2 class="content-title">すべては「ベクトル」で表せ、<br>そこから生成できる</h2>
+      <p class="content-subtitle">
+        現代AIの本質を、「りんご」を題材に手を動かして確かめる。
+      </p>
+      <hr class="rule">
+      <div class="cols-2">
+        <div>
+          <div class="col-label">理解（encode）</div>
+          <div class="col-body"><p>言葉も画像も音も、共通の「数字の列（ベクトル）」に変換できる。</p></div>
+        </div>
+        <div>
+          <div class="col-label">生成（decode）</div>
+          <div class="col-body"><p>そのベクトルから逆に、画像・音声・3Dを生み出せる。</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>導入</span></div>
+  </section>
+
+  <!-- 3 — 全体像 -->
+  <section data-label="全体像 — ImageBindと生成器">
+    <div class="meta-line">
+      <span><span class="accent">導入</span> · 全体像</span>
+      <span>03 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">全体像</div>
+      <h2 class="content-title">ImageBind が「理解」、生成器が「生成」</h2>
+      <hr class="rule">
+      <pre style="font-family: var(--font-mono, monospace); font-size: 26px; line-height: 1.7; color: var(--ink, #2b2622); background: var(--clay-haze, #f4e9e3); padding: 30px 40px; border-radius: 12px; margin: 0;">  入力（テキスト / 画像 / 音）
+        │
+        ▼
+   [ ImageBind ]  ── 理解：意味を1024次元ベクトルに
+        │
+   共通ベクトル（意味の座標）
+   ┌────┴──────┬──────────┐
+   ▼           ▼          ▼
+ [unCLIP]  [AudioLDM]  [Shap-E]  ── 生成
+  画像        音声        3D</pre>
+      <p class="aside">
+        ※ ImageBind が入口、unCLIP / AudioLDM / Shap-E が出口。共通ベクトルが両者を繋ぐ。
+      </p>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>導入</span></div>
+  </section>
+
+  <!-- 4 — Phase 1 -->
+  <section data-kind="main" data-label="Phase 1 — 概念をベクトルに">
+    <div class="meta-line">
+      <span><span class="accent">Phase 1</span> · 概念をベクトルに</span>
+      <span>04 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">Phase 1</div>
+      <div class="solution-header">
+        <div class="solution-num">01</div>
+        <div>
+          <h2 class="content-title" style="margin: 0 0 16px 0;">概念をベクトルにする</h2>
+          <p class="content-subtitle" style="margin: 0;">「りんご」という意味を、1024個の数字に変換する。</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <ul class="dashed">
+        <li><strong>何を</strong> テキスト「apple」を ImageBind に通す。</li>
+        <li><strong>どうやって</strong> ImageBind が意味を 1024次元の「点」に変換する。</li>
+        <li><strong>結果</strong> 「りんご」が空間の1つの座標になった（L2ノルム≈100）。</li>
+      </ul>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>Phase 1</span></div>
+  </section>
+
+  <!-- 5 — Phase 2 -->
+  <section data-kind="main" data-label="Phase 2 — ベクトルを見比べる">
+    <div class="meta-line">
+      <span><span class="accent">Phase 2</span> · マルチモーダル類似度</span>
+      <span>05 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">Phase 2</div>
+      <div class="solution-header">
+        <div class="solution-num">02</div>
+        <div>
+          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトルを見比べる</h2>
+          <p class="content-subtitle" style="margin: 0;">複数の概念を並べ、意味の「地図」を描く。</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <ul class="dashed">
+        <li><strong>何を</strong> 果物・動物・乗り物などをベクトル化し、総当たりで比較。</li>
+        <li><strong>どうやって</strong> コサイン類似度で「近さ」を測る。</li>
+        <li><strong>結果</strong> 画像の「りんご」とテキストの「apple」が最も近い — 別モダリティでも同じ意味は隣り合う。</li>
+      </ul>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>Phase 2</span></div>
+  </section>
+
+  <!-- 6 — Phase 3 -->
+  <section data-kind="main" data-label="Phase 3 — ベクトル→画像">
+    <div class="meta-line">
+      <span><span class="accent">Phase 3</span> · ベクトル→画像</span>
+      <span>06 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">Phase 3</div>
+      <div class="solution-header">
+        <div class="solution-num">03</div>
+        <div>
+          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトル → 画像</h2>
+          <p class="content-subtitle" style="margin: 0;">意味の座標から、絵を描き出す。</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <ul class="dashed">
+        <li><strong>何を</strong> ImageBind のベクトルを Stable unCLIP に渡す。</li>
+        <li><strong>どうやって</strong> 空間が整合 → ベクトルを生成器に<em>直接</em>渡せる。</li>
+        <li><strong>結果</strong> ベクトルから赤いりんごの画像。補間で色が連続変化。</li>
+      </ul>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>Phase 3</span></div>
+  </section>
+
+  <!-- 7 — Phase 4 -->
+  <section data-kind="main" data-label="Phase 4 — ベクトル→音声">
+    <div class="meta-line">
+      <span><span class="accent">Phase 4</span> · ベクトル→音声</span>
+      <span>07 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">Phase 4</div>
+      <div class="solution-header">
+        <div class="solution-num">04</div>
+        <div>
+          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトル → 音声</h2>
+          <p class="content-subtitle" style="margin: 0;">意味の座標から、音を生み出す。</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <ul class="dashed">
+        <li><strong>何を</strong> AudioLDM の音声生成の途中で、ImageBind に「審判」させる。</li>
+        <li><strong>どうやって</strong> 目標ベクトルへ近づくよう<em>誘導（guidance）</em>する。</li>
+        <li><strong>結果</strong> 目標「犬の鳴き声」へ、コサイン類似度が 0.05→0.55 へ上昇。</li>
+      </ul>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>Phase 4</span></div>
+  </section>
+
+  <!-- 8 — Phase 5 -->
+  <section data-kind="main" data-label="Phase 5 — ベクトル→3D">
+    <div class="meta-line">
+      <span><span class="accent">Phase 5</span> · ベクトル→3D</span>
+      <span>08 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">Phase 5</div>
+      <div class="solution-header">
+        <div class="solution-num">05</div>
+        <div>
+          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトル → 3D</h2>
+          <p class="content-subtitle" style="margin: 0;">意味の座標から、立体を立ち上げる。</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <ul class="dashed">
+        <li><strong>何を</strong> ベクトル→画像→Shap-E で画像→3D、という<em>二段経路</em>。</li>
+        <li><strong>どうやって</strong> 経路が塞がれているため、別モダリティ（画像）を経由。</li>
+        <li><strong>結果</strong> ベクトルから赤い3Dオブジェクト（粗いが端から端まで動作）。</li>
+      </ul>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>Phase 5</span></div>
+  </section>
+
+  <!-- 9 — Phase 6 -->
+  <section data-kind="main" data-label="Phase 6 — 音→画像">
+    <div class="meta-line">
+      <span><span class="accent">Phase 6</span> · 共感覚プレイグラウンド</span>
+      <span>09 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">Phase 6</div>
+      <div class="solution-header">
+        <div class="solution-num">06</div>
+        <div>
+          <h2 class="content-title" style="margin: 0 0 16px 0;">音 → 画像（共感覚）</h2>
+          <p class="content-subtitle" style="margin: 0;">音だけを手がかりに、その正体を絵にする。</p>
+        </div>
+      </div>
+      <hr class="rule">
+      <ul class="dashed">
+        <li><strong>何を</strong> 音声を ImageBind でベクトル化し、画像を生成。</li>
+        <li><strong>どうやって</strong> 「音のベクトル」を Phase 3 の経路に流す。</li>
+        <li><strong>結果</strong> 犬の声→犬、鳥のさえずり→鳥。プロジェクト名「共感覚」を文字どおり実現。</li>
+      </ul>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>Phase 6</span></div>
+  </section>
+
+  <!-- 10 — まとめ -->
+  <section data-label="まとめ — 通底する学び">
+    <div class="meta-line">
+      <span><span class="accent">まとめ</span> · 通底する学び</span>
+      <span>10 / 10</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">このプロジェクトのまとめ</div>
+      <h2 class="content-title">意味は「幾何学」になる</h2>
+      <p class="content-subtitle">
+        Phase 1〜6 を通して見えた、3つの学び。
+      </p>
+      <hr class="rule">
+      <ul class="dashed">
+        <li><strong>意味は幾何学になる</strong> 言葉も絵も音も、共通空間の「点」になり、近さが意味を表す。</li>
+        <li><strong>理解と生成は別の能力</strong> 入口（encode）と出口（decode）は別もの。繋ぐには工夫が要る。</li>
+        <li><strong>繋ぎ方は3通り</strong> ①直接渡す（Phase 3）②誘導する（Phase 4）③二段経由（Phase 5）。出口がどんなベクトルを受け付けるかで決まる。</li>
+      </ul>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>End</span></div>
+  </section>
+
+</deck-stage>
+
+</body>
+</html>

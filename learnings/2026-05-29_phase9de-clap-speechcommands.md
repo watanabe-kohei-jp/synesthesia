@@ -39,23 +39,30 @@ Freesound 非依存の Speech Commands v2（音声コマンド 35語, 各~1秒@1
 | log-mel (mean+std) | 0.374 |
 | label-permutation (DiT) | 0.027 (chance 0.029) |
 
-### 結論（3つ）
+### 結論（Codex レビュー反映、断定を抑えた表現）
 
-1. **DiT (0.574) > log-mel (0.374) が独立データで再現** → 混入では説明できない本物のシグナル。
-   Phase 9b/9c の主張「生成モデル内部に分類に有用な線形可読表現が存在」を、Freesound 非依存データで裏付けた。**最重要の sanity check に合格**
+1. **DiT (0.574) > log-mel (0.374) が独立データで再現** →
+   ESC-50 の高精度は **Freesound 固有の記憶やメタデータ漏洩だけに依存した現象ではなさそう**で、
+   非Freesound 音声でも DiT 表現の有効性が再現された。
+   ※「混入ではない」と**断言はしない**。label-permutation は **probe リーク**の否定には効くが、
+   **事前学習データ混入の否定には効かない**（ESC-50 が事前学習に含まれない証明ではない）。
+   それでも「Freesound 限定アーティファクト説」は大きく後退した（最重要 sanity check）
 
 2. **masked (0.574) > full (0.487)**: 無音トークン希釈は実在（masking で +0.087）。
    1秒音声は 256 token 中 ~22 が有音。full-mean は残り ~234 の無音 token で薄まる。
-   Codex 推奨の masked-pooling が効いた。**短音声では masked-mean を使うべき**
+   masked-mean は人工 padding の補正であり妥当。**短音声では masked-mean を使うべき**
 
-3. **音声では DiT > CLAP（ESC-50 と逆転！）**:
+3. **この1秒孤立単語 linear-probe 設定では DiT > CLAP（ESC-50 と逆転）**:
    - ESC-50（環境音）: CLAP 0.959 >> DiT 0.743
    - Speech Commands（音声）: DiT 0.574 > CLAP 0.387
-   - CLAP は環境音+キャプション対照学習で**単語認識は専門外**。10s mel-fusion 設計も1秒クリップに不向き
-   - 生成モデル DiT は多様な音声で訓練され、**単語識別構造を保持**。汎用性で専用器を上回る場面がある
-   - → 「専用器が常に勝つ」わけではない。タスクとドメインの相性が効く
+   - 観測事実は強いが、**機序の説明は候補に留める**:
+     CLAP は音声-テキスト意味対応寄りで短い音素/単語弁別に不利な可能性、10s mel-fusion 設計と1秒の不一致、など
+   - **フェアさの留保**: DiT だけ masked-mean で、CLAP/log-mel に同等の有音区間処理がない。
+     CLAP 前処理 ablation（1秒そのまま/10s pad/tile/trim/音量正規化/zero-shot text prompt）なしに
+     「CLAP は音声に弱い」と一般化するのは避ける
 
-4. permutation 0.027 ≈ chance → probe にリークなし（speech task でも確認）
+4. permutation 0.027 ≈ chance → probe にリークなし（speech task でも確認）。
+   ※ これは probe の健全性確認であり、事前学習混入とは別問題（結論1の注記参照）
 
 ---
 
@@ -66,16 +73,34 @@ Freesound 非依存の Speech Commands v2（音声コマンド 35語, 各~1秒@1
 | ESC-50（環境音, Freesound） | 0.347 | 0.743 | **0.959** |
 | Speech Commands（音声, 非Freesound） | 0.374 | **0.574** | 0.387 |
 
-- **DiT は両ドメインで log-mel を明確に上回る**（環境音 +0.40, 音声 +0.20）→ 汎用的な音響表現
-- CLAP はドメイン依存が激しい（環境音で最強、音声で最弱）
-- DiT の強さは Freesound 混入のアーティファクトではないと確定
+- **DiT は両ドメインで log-mel を明確に上回る**（環境音 +0.40, 音声 +0.20）→ 環境音・短音声の両方で有効な音響表現を含む
+- CLAP はドメイン依存が大きい（環境音で最強、1秒孤立単語で最弱）
+- DiT の強さは **Freesound 限定のアーティファクトでは説明しにくい**（断定はしない。結論1の注記参照）
 
 ---
 
 ## 残課題 / 次
 
-- Phase 9 系の ablation は十分に固まった（prompt/pooling/seed/permutation/独立データ/上限参照すべて完了）
-- **Phase 10 Timestep Archaeology** へ: layer×timestep を細グリッド（全16層 × timestep 8〜16点）で heatmap 化、
+研究メモ・記事としては十分面白い段階。ただし**論文調にするなら**以下が必要（Codex 指摘、優先度順）:
+
+1. **統計的確認**: DiT−log-mel の +0.20 は大きいが paired bootstrap / McNemar 検定を明記。
+   CLAP−log-mel の +0.013 は有意と言わない方が安全
+2. **CLAP 前処理 ablation**: tile-to-10s / trim / 公式 API 入力そのまま / 音量正規化 / zero-shot text prompt。
+   これで上がれば前処理問題、上がらねば「CLAP 埋め込みは単語弁別に弱い」が強まる
+3. **speech SSL 上限参照**: wav2vec2 / HuBERT / WavLM frozen embedding を1本置くと、
+   「DiT が音声専門モデル並みか、log-mel/CLAP 超だが speech SSL 未満か」が見える
+4. **probe seed / C sweep**: LogisticRegression の正則化・solver・seed 依存を潰す
+5. **Speech Commands でも layer/timestep sweep を軽く**: ESC-50 と同じ L12/t0.2 が偶然でないか確認
+
+### その次（方法論展開）
+- **Phase 10 Timestep Archaeology**: layer×timestep を細グリッド（全16層 × timestep 8〜16点）で heatmap 化、
   概念が「どの層・どの生成段階で線形可読になるか」の emergence map を作る
 - 同方法論を画像（Stable Diffusion）へ横展開 →「2.5 モダリティ」方法論
 - 短音声を扱う場合は masked-mean 必須（本 9e の知見）
+
+### Codex 推奨の最終結論表現（記事/論文の主張ライン）
+> DiT 中間表現は ESC-50 だけでなく、非Freesound の Speech Commands でも log-mel を大きく上回り、
+> 環境音・短音声の両方で有効な汎用音響表現を含む。一方 CLAP は ESC-50 では非常に強いが、
+> 1秒孤立単語の linear probe では DiT を下回った。この逆転は CLAP の長尺 audio-caption 学習・前処理・
+> 意味埋め込みとしての性質が短い単語弁別に不利である可能性を示す。ただし CLAP 前処理 ablation なしに
+> 「CLAP は音声に弱い」と一般化するのは避けるべき。

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>synesthesia — 拡散モデルの内部表現を手で触る自由研究</title>
+<style>
+  :root {
+    --bg: #faf8f4;
+    --ink: #2a2a2a;
+    --ink-light: #555;
+    --rule: #e2dcd2;
+    --clay: #c5613a;
+    --clay-haze: #f3e2d8;
+    --clay-deep: #8c3f22;
+    --card: #ffffff;
+    --code-bg: #f4ede4;
+    --green: #4a7d4a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.75;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 32px 96px; }
+  h1 {
+    font-size: 32px; letter-spacing: 0.02em;
+    margin: 0 0 12px; color: var(--clay-deep);
+  }
+  .subtitle {
+    font-size: 16px; color: var(--ink-light);
+    margin: 0 0 40px; padding-bottom: 20px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .toc {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 36px; padding: 14px 18px;
+    background: var(--clay-haze); border-radius: 8px;
+    font-size: 13px;
+  }
+  .toc a {
+    color: var(--clay-deep); text-decoration: none;
+    padding: 4px 10px; border: 1px solid var(--clay);
+    border-radius: 4px;
+  }
+  .toc a:hover { background: var(--clay); color: white; }
+  section {
+    background: var(--card); border: 1px solid var(--rule);
+    border-radius: 8px; padding: 28px 32px;
+    margin-bottom: 28px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  section h2 {
+    margin: 0 0 4px; font-size: 22px; color: var(--clay-deep);
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  section h2 .num {
+    font-size: 13px; color: white; background: var(--clay);
+    padding: 2px 9px; border-radius: 3px; letter-spacing: 0.05em;
+  }
+  section .meta {
+    font-size: 12px; color: var(--ink-light);
+    margin: 0 0 18px;
+  }
+  section h3 {
+    font-size: 15px; color: var(--clay-deep);
+    margin: 22px 0 8px; padding: 3px 10px;
+    background: var(--clay-haze); border-left: 3px solid var(--clay);
+    display: inline-block;
+  }
+  section p { margin: 8px 0; font-size: 15px; }
+  section strong { background: linear-gradient(transparent 60%, var(--clay-haze) 60%); }
+  section ul, section ol { padding-left: 24px; margin: 8px 0; }
+  section li { margin: 4px 0; font-size: 15px; }
+  table {
+    width: 100%; border-collapse: collapse; margin: 12px 0;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule);
+  }
+  th { background: var(--clay-haze); color: var(--clay-deep); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  figure { margin: 16px 0; }
+  figure img { max-width: 100%; border: 1px solid var(--rule); border-radius: 4px; }
+  figcaption { font-size: 12px; color: var(--ink-light); margin-top: 6px; text-align: center; }
+  code {
+    background: var(--code-bg); padding: 2px 6px; border-radius: 3px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 13px;
+  }
+  .actions { margin-top: 18px; display: flex; gap: 8px; align-items: center; }
+  button.copy {
+    background: white; color: var(--clay-deep);
+    border: 1px solid var(--clay);
+    padding: 6px 14px; border-radius: 4px;
+    font-size: 13px; cursor: pointer;
+    font-family: inherit;
+  }
+  button.copy:hover { background: var(--clay); color: white; }
+  button.copy.copied { background: var(--green); color: white; border-color: var(--green); }
+  .lede {
+    font-size: 18px; line-height: 1.7; color: var(--ink);
+    padding: 6px 0;
+  }
+  .lede strong { background: linear-gradient(transparent 55%, var(--clay-haze) 55%); }
+  .callout {
+    background: var(--code-bg); border-left: 4px solid var(--clay);
+    padding: 14px 18px; border-radius: 4px; margin: 16px 0;
+    font-size: 14px;
+  }
+  .callout .label {
+    display: inline-block; font-size: 11px; letter-spacing: 0.05em;
+    color: var(--clay-deep); font-weight: 700; margin-bottom: 4px;
+  }
+  .footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--rule);
+    font-size: 12px; color: var(--ink-light); text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>synesthesia — 拡散モデルの内部表現を手で触る自由研究</h1>
+<p class="subtitle">「ベクトルで世界を表現する」という現代 AI の本質を、自分の手で確かめるために、音響モデルと画像モデルの内部を解剖して比較した記録。Phase 10 (音響、4 ドメイン) + Phase 11 (画像、5 実験) を経て、研究を一旦区切る時点での総括。</p>
+
+<div class="toc">
+  <a href="#summary">① 3 行で</a>
+  <a href="#findings">② 主要発見</a>
+  <a href="#why">③ なぜ面白いか</a>
+  <a href="#method">④ 方法</a>
+  <a href="#rigor">⑤ 検証の厳密さ</a>
+  <a href="#process">⑥ プロセス</a>
+  <a href="#limits">⑦ 限界と次の一手</a>
+</div>
+
+<!-- ① 3 行で -->
+<section id="summary">
+  <h2><span class="num">01</span>3 行で</h2>
+  <p class="meta">何を調べ、何が見えたか</p>
+  <div class="lede" id="text-summary">
+    <p>音響と画像の <strong>2 つの拡散モデル</strong>を内部解剖し、<strong>どの層がいつ何を「分かっているか」</strong>を地図化した。</p>
+    <p>結果、<strong>「中段に分類情報が集中する plateau 構造」</strong>が、検証した条件 (4 音響ドメイン + 2 画像 dataset + 4 種 pool) の範囲で **再現的に観察された**。</p>
+    <p>ただし peak の正確な位置や絶対 accuracy は条件依存で、「普遍」と断定するには至らない。これは <strong>「拡散モデル内部表現に共通する構造である可能性を示唆する」段階</strong>の知見である。</p>
+  </div>
+  <div class="actions">
+    <button class="copy" data-target="text-summary">本文をコピー</button>
+  </div>
+</section>
+
+<!-- ② 主要発見 -->
+<section id="findings">
+  <h2><span class="num">02</span>主要発見</h2>
+  <p class="meta">heatmap + 観察 3 段</p>
+
+  <h3>発見 1: 中段に分類情報が集中する plateau 構造</h3>
+  <p>音響 (Stable Audio Open Small の DiT、16 層) と画像 (Stable Diffusion v1.5 の U-Net、9 stage) の内部表現に、linear probe で classifier をかけたところ、<strong>「中段の層 + 中等ノイズ域」で accuracy が peak になる構造</strong>が両モダリティで観察された。</p>
+
+  <figure>
+    <img src="img/phase11d-pool-ablation.png" alt="Phase 11d pool ablation heatmap (4 pool 並列)">
+    <figcaption>図 1: Phase 11d — 4 pool (mean / max / mean+std / adaptive 2×2) すべてで mid stage が他より高い構造を維持。pooling artifact ではないことの確認。</figcaption>
+  </figure>
+
+  <h3>発見 2: peak は「単一の点」でなく「broad plateau」</h3>
+  <p>Phase 11c (Tiny ImageNet で 12 timestep の dense grid) で、Phase 11a の peak (mid/t=200) と Phase 11b の peak (mid/t=300) が <strong>有意差なし</strong> (paired bootstrap CI [-0.041, +0.017]) で示され、これらは <strong>同じ mid plateau (t=200-350, logSNR ≈ 0 付近) の点だった</strong>と直接判明した。</p>
+
+  <figure>
+    <img src="img/phase11c-timestep-dense.png" alt="Phase 11c timestep dense heatmap">
+    <figcaption>図 2: Phase 11c — peak は t=275 と t=350 で同値 0.306、broad plateau。timestep を細かく見ると「単一 peak」幻想が解ける。</figcaption>
+  </figure>
+
+  <h3>発見 3: 量的詳細は条件依存</h3>
+  <p>Phase 11c-bis (CIFAR-100 で同じ dense grid) では、<strong>equivalence test (δ=±0.03) が不合格</strong> (CI [-0.010, +0.083])。CIFAR-100 の peak は mid/t=200、Tiny ImageNet の peak は mid/t=275 で、<strong>絶対位置は dataset 依存</strong>だった。両者とも logSNR +0.5 〜 +1.1 の「中等ノイズ域」内ではあるが、同一とは言えない。</p>
+
+  <figure>
+    <img src="img/phase11c-bis-cifar-dense.png" alt="Phase 11c-bis CIFAR-100 dense heatmap">
+    <figcaption>図 3: Phase 11c-bis — CIFAR-100 でも mid plateau の構造は再現するが、peak の絶対位置は Tiny ImageNet と一致しなかった。</figcaption>
+  </figure>
+
+  <h3>表: 統合観察 (主要数値)</h3>
+  <table>
+    <tr><th>系列</th><th>Dataset</th><th>classes</th><th>best cell</th><th class="num">best acc</th><th class="num">- chance</th><th>構造</th></tr>
+    <tr><td>Phase 10</td><td>ESC-50 (環境音)</td><td>50</td><td>L10/t=0.2</td><td class="num">0.794</td><td class="num">+0.674</td><td>中段 plateau</td></tr>
+    <tr><td>Phase 10</td><td>Speech Commands</td><td>35</td><td>L10/t=0.2</td><td class="num">0.596</td><td class="num">+0.567</td><td>中段 plateau</td></tr>
+    <tr><td>Phase 10</td><td>FMA-small (artist-disj)</td><td>8</td><td>L10/t=0.0</td><td class="num">0.476</td><td class="num">+0.351</td><td>中段 plateau</td></tr>
+    <tr><td>Phase 10</td><td>NSynth (楽器音色)</td><td>10</td><td><strong>L15/t=0.0</strong></td><td class="num">0.633</td><td class="num">+0.533</td><td>深層 peak</td></tr>
+    <tr><td>Phase 11</td><td>CIFAR-100 coarse</td><td>20</td><td>mid/t=200</td><td class="num">0.623</td><td class="num">+0.573</td><td>中段 plateau</td></tr>
+    <tr><td>Phase 11</td><td>Tiny ImageNet</td><td>200</td><td>mid/t=275</td><td class="num">0.306</td><td class="num">+0.301</td><td>中段 plateau</td></tr>
+  </table>
+</section>
+
+<!-- ③ なぜ面白いか -->
+<section id="why">
+  <h2><span class="num">03</span>なぜ面白いか</h2>
+  <p class="meta">「ベクトルで世界を表現する」現代 AI の仮説との関係</p>
+
+  <p>現代の生成 AI (画像・音声・動画・言語) は、すべて <strong>「世界をベクトル (latent) で表現し、そのベクトルからデノイズで再構成する」</strong>という思想で動いている。拡散モデルはその代表で、ランダムノイズから少しずつ意味のあるデータに復元する装置だ。</p>
+
+  <p>このとき自然な問いが立つ:</p>
+  <ul>
+    <li>復元の途中で、モデルは <strong>「何を表現しているか」</strong>を知っているのか？</li>
+    <li>もし知っているなら、それは <strong>どの層 (depth) のどのノイズ水準 (timestep)</strong> で最も鮮明に出るのか？</li>
+    <li>そのパターンは <strong>モダリティ (音響 vs 画像) や dataset</strong> をまたいでも見えるのか？</li>
+  </ul>
+
+  <p>本研究は、この問いに <strong>「拡散モデルの内部を直接解剖し、層 × ノイズ水準の地図を作る」</strong>という素朴な方法で答えようとした。完成品をブラックボックスとして消費するのではなく、内部を観察可能な対象に変えること自体が目的だった。</p>
+
+  <div class="callout">
+    <div class="label">中心仮説</div>
+    「ベクトルで世界を表現する」という仕組みが現代 AI に共通するなら、その内部にも何らかの<strong>共通構造</strong>が観察できるはずだ。本研究はその仮説を、2 モダリティの拡散モデルで実証的に検証した。
+  </div>
+</section>
+
+<!-- ④ 方法 -->
+<section id="method">
+  <h2><span class="num">04</span>方法 — 人間語で</h2>
+  <p class="meta">linear probe + emergence map のアイデア</p>
+
+  <h3>1. 拡散モデルの内部を覗く</h3>
+  <p>拡散モデルは <strong>ノイズが乗ったデータを少しずつ復元する</strong>。途中の「半分ノイズ、半分復元」状態を入力したとき、モデルの各層が中で何を計算しているかを <strong>forward hook</strong> という機能で覗き見る。</p>
+
+  <h3>2. その表現で「何が映っているか」当てさせる</h3>
+  <p>覗き見た中間ベクトルを使って、<strong>シンプルな linear classifier (LogisticRegression)</strong> でクラス分類する。高い accuracy が出れば「その層・ノイズ水準で、もう意味的な情報が含まれている」ことを意味する。</p>
+
+  <h3>3. これを「層 × ノイズ水準」の grid で全部やる</h3>
+  <p>結果を heatmap にすると、<strong>「どこに分類情報が集中しているか」の地図 (emergence map)</strong> ができる。本研究の中核アイデア。</p>
+
+  <h3>4. 別 dataset・別 pool でも同じ実験を回す</h3>
+  <p>peak が dataset 固有でないか、pooling 方法の artifact でないかを確認するため、複数の条件で繰り返した。<strong>これが Phase 10 (音響 4 ドメイン) + Phase 11 (画像 5 実験) の構造</strong>。</p>
+</section>
+
+<!-- ⑤ 検証の厳密さ -->
+<section id="rigor">
+  <h2><span class="num">05</span>検証の厳密さ</h2>
+  <p class="meta">「面白い結果が出た」を「本当に出たのか」と疑う仕組み</p>
+
+  <h3>winner's curse 回避</h3>
+  <p>72 セル (= 9 stage × 8 timestep) の中から「best」を選んでその数値を主張するのは、<strong>多重比較で楽観的になる</strong>。これを避けるため、<strong>事前指定 4 セル + paired bootstrap CI</strong> を主要検定にし、exploratory best は別建てで「winner's curse note」を付けた。</p>
+
+  <h3>Confirmatory / Exploratory の分離</h3>
+  <p>事前に決めた仮説で検定する <strong>confirmatory</strong> と、grid 全体から最良を探す <strong>exploratory</strong> を明示分離。後者は「ヒント」止め、前者は「主張」の根拠とする線引きを徹底した。</p>
+
+  <h3>Equivalence test (Phase 11c-bis 以降)</h3>
+  <p><strong>「有意差なし (ns)」は「同等」を意味しない</strong>。これを避けるため、事前指定の equivalence margin (δ=±0.03) を導入し、CI が ±δ に収まれば「同等」と判定する two-one-sided 的な検定を採用した。</p>
+
+  <div class="callout">
+    <div class="label">具体例</div>
+    Phase 11c-bis では mid/t=200 vs mid/t=275 が <strong>ns (CI が 0 を跨ぐ) だが equivalent でない</strong> (CI 上限 +0.083 > δ=+0.03) という inconclusive zone を正しく検出。「ns だから plateau」と書いていたら誤った結論だった。
+  </div>
+
+  <h3>Sanity checks</h3>
+  <ul>
+    <li><strong>label permutation</strong>: best cell で chance 近傍 → リークなし確認</li>
+    <li><strong>random-init U-Net</strong>: trained vs random で gap が大きい → 学習重みの本質貢献を確認</li>
+    <li><strong>純ノイズ (t=999) で chance</strong>: noise しか入力されていないことの確認</li>
+    <li><strong>artist-disjoint split</strong> (Phase 10d): GTZAN の頑健性が artist leakage 由来と判明、結論を訂正</li>
+  </ul>
+</section>
+
+<!-- ⑥ プロセス -->
+<section id="process">
+  <h2><span class="num">06</span>プロセス — 失敗から設計を修正する</h2>
+  <p class="meta">v1-v8 試行錯誤、環境制約の発見、主張トーンの収束</p>
+
+  <h3>Phase 11a v1-v8: Kaggle 環境制約の克服</h3>
+  <p>初回の SD 実験は <strong>8 回 push して 7 回失敗</strong>した。失敗から得た知見の代表例:</p>
+  <ul>
+    <li><strong>v1</strong>: torchvision の pickle ロードで numpy 2 と非互換 → 自前 urllib + pickle</li>
+    <li><strong>v3</strong>: T4 GPU で fp16 CLIP attention kernel が動かない → text_encoder を CPU fp32 へ</li>
+    <li><strong>v5</strong>: pip install で kernel restart 不可 → <strong>subprocess で別 Python プロセスを起動</strong>する方式を確立</li>
+    <li><strong>v7</strong>: HuggingFace 経由のモデル DL が 15 分 → <strong>Kaggle Dataset として attach</strong> する方式を確立</li>
+  </ul>
+  <p>この「失敗の連鎖」を経て、<strong>「subprocess + 1-pass install + verify assert + Kaggle Dataset attach」の 4 点セット</strong>が、Kaggle CLI で重い ML 実験を回す確立パターンとして手元に残った。</p>
+
+  <h3>主張トーンの収束</h3>
+  <p>研究全体を通して、主張は段階的に <strong>強い断定 → 限定付き観察</strong>へと修正された:</p>
+  <ol>
+    <li>Phase 11a: 「mid plateau を確認した」</li>
+    <li>Phase 11b: 「dataset 跨ぎで普遍」→ 外部レビューで「強すぎる」と訂正</li>
+    <li>Phase 11c: 「peak は plateau」(confirmatory ns で示された)</li>
+    <li>Phase 11c-bis: 「peak の絶対位置は dataset 依存」(equivalence test で判明)</li>
+    <li>Phase 11d: 「構造は pool 不変、絶対 acc は pool 依存」</li>
+    <li>最終: 「<strong>検証した条件の範囲で再現的に観察された</strong>、共通構造の可能性を示唆する」</li>
+  </ol>
+
+  <h3>AI 補助下での検証責任</h3>
+  <p>本研究では <strong>生成 AI (Claude / Codex) を実装補助・レビュー補助として使い、仮説設定・実験の採否・結果解釈・最終的な主張範囲は自分で管理した</strong>。実験設計・解釈・主張の強さについて、<strong>外部レビュー相当のチェックを複数回入れ、confirmatory/exploratory の分離や equivalence test の設計を改善した</strong>。AI を使ってもなお検証責任は自分で持つ、という姿勢が本研究の方法論的な核となっている。</p>
+</section>
+
+<!-- ⑦ 限界と次の一手 -->
+<section id="limits">
+  <h2><span class="num">07</span>限界と次の一手</h2>
+  <p class="meta">tested settings の範囲、残課題</p>
+
+  <h3>本研究で確認できなかったこと (限界)</h3>
+  <ul>
+    <li><strong>k-fold cross-validation</strong> していない (single split)</li>
+    <li><strong>fused attention OFF</strong> で動かしている (T4 GPU 制約のため、SD 公式 inference と完全同一ではない)</li>
+    <li><strong>SD/SAO 事前学習分布</strong>と test dataset の overlap (Tiny ImageNet は ImageNet 派生)</li>
+    <li><strong>単一 seed</strong> (seed=42)、seed sweep していない</li>
+    <li><strong>post-hoc best</strong> には winner's curse あり (CI は楽観的)</li>
+    <li><strong>dataset / pool 設計選択依存</strong>: 他の dataset/pool でも同じ結論が出るかは範囲外</li>
+    <li><strong>resize artifact</strong> (画像): 32×32 や 64×64 を 512×512 へ拡大 (SD は 512 native)。Phase 11e で切り分け予定</li>
+  </ul>
+
+  <h3>残課題の優先順</h3>
+  <ol>
+    <li><strong>主張の固定 (論文 / 技術報告化)</strong>: 既存の結果を arxiv 系の technical report として整理。新規実験より、何が言えるかを整理する価値が高い</li>
+    <li><strong>Phase 11e (512 native dataset)</strong>: Caltech-101/256 等で resize artifact を切り分け</li>
+    <li><strong>Phase 12 (動画 / 3D で 3rd モダリティ)</strong>: 動画拡散 (SVD) や 3D (Shap-E) で「中段 plateau」がモダリティ普遍と言えるか追加証拠</li>
+    <li><strong>統計検定の厳密化</strong>: paired bootstrap n=10000、McNemar test、seed sweep</li>
+  </ol>
+
+  <div class="callout">
+    <div class="label">最終 statement</div>
+    拡散モデルの内部表現に「中段に分類情報が集中する plateau 構造」が共通して現れる<strong>可能性</strong>を、音響 (SAO DiT) と画像 (SD v1.5 U-Net) の 2 モダリティ・複数 dataset・複数 pool で<strong>検証した条件の範囲で示した</strong>。peak の正確な位置や絶対 accuracy は条件依存だが、構造的観察は両シリーズで再現的だった。これは「拡散モデルがノイズから情報を復元する過程で、中段の noise-balance 域に semantic 情報が集中している」という解釈と整合的だが、断定するには更なるモダリティ追加と統計的強化が必要である。
+  </div>
+</section>
+
+<div class="footer">
+  関連: <code>learnings/2026-06-09_phase10-phase11-cross-modality-summary.md</code> (主張の本体・境界線) /
+  <code>learnings/2026-06-09_phase11-series-summary.md</code> (画像研究の監査ログ) /
+  GitHub: <code>ko-dhinngumuzuiyoo/synesthesia</code>
+</div>
+
+</div>
+
+<script>
+document.querySelectorAll('button.copy').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const id = btn.dataset.target;
+    const el = document.getElementById(id);
+    const text = el.innerText.trim();
+    try {
+      await navigator.clipboard.writeText(text);
+      const orig = btn.textContent;
+      btn.classList.add('copied');
+      btn.textContent = 'コピーしました ✓';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.textContent = orig;
+      }, 1800);
+    } catch (e) {
+      alert('コピーに失敗しました: ' + e);
+    }
+  });
+});
+</script>
+
+</body>
+</html>

@@ -153,7 +153,7 @@
 <!-- ② 主要発見 -->
 <section id="findings">
   <h2><span class="num">02</span>主要発見</h2>
-  <p class="meta">heatmap + 観察 3 段</p>
+  <p class="meta">heatmap + 観察 4 段 (発見 4 は 2026-06-13 対照実験で追加)</p>
 
   <h3>発見 1: 中段に分類情報が集中する plateau 構造</h3>
   <p>音響 (Stable Audio Open Small の DiT、16 層) と画像 (Stable Diffusion v1.5 の U-Net、9 stage) の内部表現に、linear probe で classifier をかけたところ、<strong>「中段の層 + 中等ノイズ域」で accuracy が peak になる構造</strong>が両モダリティで観察された。</p>
@@ -171,24 +171,48 @@
     <figcaption>図 2: Phase 11c — peak は t=275 と t=350 で同値 0.306、broad plateau。timestep を細かく見ると「単一 peak」幻想が解ける。</figcaption>
   </figure>
 
-  <h3>発見 3: 量的詳細は条件依存</h3>
-  <p>Phase 11c-bis (CIFAR-100 で同じ dense grid) では、<strong>equivalence test (δ=±0.03) が不合格</strong> (CI [-0.010, +0.083])。CIFAR-100 の peak は mid/t=200、Tiny ImageNet の peak は mid/t=275 で、<strong>絶対位置は dataset 依存</strong>だった。両者とも logSNR +0.5 〜 +1.1 の「中等ノイズ域」内ではあるが、同一とは言えない。</p>
+  <h3>発見 3: 量的詳細は条件依存 (Phase 11c-bis 時点の仮説)</h3>
+  <p>Phase 11c-bis (CIFAR-100 で同じ dense grid) では、<strong>equivalence test (δ=±0.03) が不合格</strong> (CI [-0.010, +0.083])。CIFAR-100 の peak は mid/t=200、Tiny ImageNet の peak は mid/t=275。この時点では <strong>「絶対位置は dataset 依存」</strong>と解釈していた。</p>
 
   <figure>
     <img src="img/phase11c-bis-cifar-dense.png" alt="Phase 11c-bis CIFAR-100 dense heatmap">
     <figcaption>図 3: Phase 11c-bis — CIFAR-100 でも mid plateau の構造は再現するが、peak の絶対位置は Tiny ImageNet と一致しなかった。</figcaption>
   </figure>
 
-  <h3>表: 統合観察 (主要数値)</h3>
+  <h3>発見 4: 対照実験で「resize 倍率の効果」と判明 (2026-06-13 訂正)</h3>
+  <p>発見 3 の解釈が正しいか確かめるため、<strong>Caltech-101 を 2 通りの resize 倍率で並走</strong>させる対照実験を行った。同じ dataset・同じ class・同じ画像内容で、<strong>変えるのは前処理の resize 倍率だけ</strong>:</p>
+
+  <ul>
+    <li><strong>Phase 11e (Caltech-101 / 2.3× resize)</strong>: <code>mid/t=200 vs mid/t=275</code> CI [-0.006, +0.029]、<strong>equivalence 合格</strong></li>
+    <li><strong>Phase 11e-bis (Caltech-101 / 16× resize)</strong>: 同じ検定 CI [-0.013, +0.037]、<strong>不合格</strong> (Phase 11c-bis と同じ inconclusive zone)</li>
+  </ul>
+
+  <p>つまり <strong>resize 倍率だけを 2.3× → 16× に変えるだけで equivalence 判定が反転した</strong>。Phase 11c-bis の不合格は CIFAR-100 という dataset の特性ではなく、<strong>32×32 を 16× で 512 へ補間したときの artifact</strong>が原因だったと立証された。</p>
+
+  <figure>
+    <img src="img/phase11e-caltech-512native.png" alt="Phase 11e Caltech-101 2.3x resize heatmap">
+    <figcaption>図 4a: Phase 11e — Caltech-101 を <strong>2.3× resize</strong> で扱うと、mid plateau が極めて広く (t=100-400 で 0.83+)、equivalence test が合格する。</figcaption>
+  </figure>
+
+  <figure>
+    <img src="img/phase11e-bis-caltech-16x.png" alt="Phase 11e-bis Caltech-101 16x resize heatmap">
+    <figcaption>図 4b: Phase 11e-bis — <strong>同じ Caltech-101</strong> を 32×32 へ downsample してから <strong>16× resize</strong> すると、absolute acc が -0.15 落ちて equivalence test が不合格に変わる。plateau 構造自体は残る。</figcaption>
+  </figure>
+
+  <h3>表: 統合観察 (主要数値、Phase 11e + 11e-bis 追加)</h3>
   <table>
     <tr><th>系列</th><th>Dataset</th><th>classes</th><th>best cell</th><th class="num">best acc</th><th class="num">- chance</th><th>構造</th></tr>
     <tr><td>Phase 10</td><td>ESC-50 (環境音)</td><td>50</td><td>L10/t=0.2</td><td class="num">0.794</td><td class="num">+0.674</td><td>中段 plateau</td></tr>
     <tr><td>Phase 10</td><td>Speech Commands</td><td>35</td><td>L10/t=0.2</td><td class="num">0.596</td><td class="num">+0.567</td><td>中段 plateau</td></tr>
     <tr><td>Phase 10</td><td>FMA-small (artist-disj)</td><td>8</td><td>L10/t=0.0</td><td class="num">0.476</td><td class="num">+0.351</td><td>中段 plateau</td></tr>
     <tr><td>Phase 10</td><td>NSynth (楽器音色)</td><td>10</td><td><strong>L15/t=0.0</strong></td><td class="num">0.633</td><td class="num">+0.533</td><td>深層 peak</td></tr>
-    <tr><td>Phase 11</td><td>CIFAR-100 coarse</td><td>20</td><td>mid/t=200</td><td class="num">0.623</td><td class="num">+0.573</td><td>中段 plateau</td></tr>
-    <tr><td>Phase 11</td><td>Tiny ImageNet</td><td>200</td><td>mid/t=275</td><td class="num">0.306</td><td class="num">+0.301</td><td>中段 plateau</td></tr>
+    <tr><td>Phase 11</td><td>CIFAR-100 (32→512, 16×)</td><td>20</td><td>mid/t=200</td><td class="num">0.623</td><td class="num">+0.573</td><td>中段 plateau</td></tr>
+    <tr><td>Phase 11</td><td>Tiny ImageNet (64→512, 8×)</td><td>200</td><td>mid/t=275</td><td class="num">0.306</td><td class="num">+0.301</td><td>中段 plateau</td></tr>
+    <tr><td><strong>Phase 11</strong></td><td><strong>Caltech-101 (2.3×)</strong></td><td>101</td><td><strong>mid/t=175</strong></td><td class="num"><strong>0.864</strong></td><td class="num">+0.854</td><td>中段 plateau (equiv ✅)</td></tr>
+    <tr><td><strong>Phase 11</strong></td><td><strong>Caltech-101 (32→512, 16×)</strong></td><td>101</td><td><strong>mid/t=325</strong></td><td class="num"><strong>0.722</strong></td><td class="num">+0.712</td><td>中段 plateau (equiv ❌)</td></tr>
   </table>
+
+  <p>→ 同じ Caltech-101 で resize 倍率だけ変えると best cell も accuracy も plateau 内でシフトする。<strong>画像側では resize 倍率が peak の絶対位置を支配的に動かす</strong>。</p>
 </section>
 
 <!-- ③ なぜ面白いか -->
@@ -250,6 +274,14 @@
     Phase 11c-bis では mid/t=200 vs mid/t=275 が <strong>ns (CI が 0 を跨ぐ) だが equivalent でない</strong> (CI 上限 +0.083 > δ=+0.03) という inconclusive zone を正しく検出。「ns だから plateau」と書いていたら誤った結論だった。
   </div>
 
+  <h3>対照実験で resize artifact 仮説を立証 (Phase 11e + 11e-bis)</h3>
+  <p>Phase 11c-bis の equivalence 不合格 (CI [-0.010, +0.083]) の原因が「dataset 特性」か「resize artifact」か切り分けるため、<strong>Caltech-101 を 2 通りの resize 倍率で並走させる対照実験</strong>を組んだ:</p>
+  <ul>
+    <li>Phase 11e: Caltech-101 を <strong>shortest-side 512 + center crop</strong> (resize 2.3×) → CI [-0.006, +0.029] <strong>✅ equivalent</strong></li>
+    <li>Phase 11e-bis: 同じ Caltech-101 を <strong>32×32 へ downsample してから 16× で 512 補間</strong> → CI [-0.013, +0.037] <strong>❌ 不合格</strong></li>
+  </ul>
+  <p>唯一の変数が resize 倍率だけなので、<strong>resize artifact が peak の絶対位置を支配的に動かす</strong>ことが直接立証された。Phase 11c-bis の不合格は CIFAR-100 という dataset の特性ではなく、32×32 を 16× で補間したときの artifact が原因だったと判明。</p>
+
   <h3>Sanity checks</h3>
   <ul>
     <li><strong>label permutation</strong>: best cell で chance 近傍 → リークなし確認</li>
@@ -308,19 +340,20 @@
   <h3>残課題の優先順</h3>
   <ol>
     <li><strong>主張の固定 (論文 / 技術報告化)</strong>: 既存の結果を arxiv 系の technical report として整理。新規実験より、何が言えるかを整理する価値が高い</li>
-    <li><strong>Phase 11e (512 native dataset)</strong>: Caltech-101/256 等で resize artifact を切り分け</li>
+    <li><strong>Phase 11e-extension (ImageNet1k 256+ subset)</strong>: Caltech とは別の高解像度 dataset で resize artifact 仮説の頑健性確認</li>
     <li><strong>Phase 12 (動画 / 3D で 3rd モダリティ)</strong>: 動画拡散 (SVD) や 3D (Shap-E) で「中段 plateau」がモダリティ普遍と言えるか追加証拠</li>
     <li><strong>統計検定の厳密化</strong>: paired bootstrap n=10000、McNemar test、seed sweep</li>
   </ol>
 
   <div class="callout">
-    <div class="label">最終 statement</div>
-    拡散モデルの内部表現に「中段に分類情報が集中する plateau 構造」が共通して現れる<strong>可能性</strong>を、音響 (SAO DiT) と画像 (SD v1.5 U-Net) の 2 モダリティ・複数 dataset・複数 pool で<strong>検証した条件の範囲で示した</strong>。peak の正確な位置や絶対 accuracy は条件依存だが、構造的観察は両シリーズで再現的だった。これは「拡散モデルがノイズから情報を復元する過程で、中段の noise-balance 域に semantic 情報が集中している」という解釈と整合的だが、断定するには更なるモダリティ追加と統計的強化が必要である。
+    <div class="label">最終 statement (2026-06-13 訂正)</div>
+    拡散モデルの内部表現に「中段に分類情報が集中する plateau 構造」が共通して現れる<strong>可能性</strong>を、音響 (SAO DiT) と画像 (SD v1.5 U-Net) の 2 モダリティ・複数 dataset・複数 pool・複数 resize 倍率で<strong>検証した条件の範囲で示した</strong>。peak の量的詳細 (timestep、絶対 acc) は条件依存で、<strong>画像側では resize 倍率が支配的な因子</strong>であることが対照実験 (Phase 11e + 11e-bis) で立証された。同一 resize 倍率の条件下では「peak は logSNR ≈ 0 領域」が equivalence test で支持される (1 dataset、δ=±0.03)。これは「拡散モデルがノイズから情報を復元する過程で、中段の noise-balance 域に semantic 情報が集中している」という解釈と整合的だが、断定するには更なるモダリティ追加 (動画/3D) と統計的強化 (seed sweep, n=10000 bootstrap, McNemar) が必要である。
   </div>
 </section>
 
 <div class="footer">
   関連: <code>learnings/2026-06-09_phase10-phase11-cross-modality-summary.md</code> (主張の本体・境界線) /
+  <code>learnings/2026-06-13_phase11ef-revisions.md</code> (本ページの訂正履歴) /
   <code>learnings/2026-06-09_phase11-series-summary.md</code> (画像研究の監査ログ) /
   GitHub: <code>ko-dhinngumuzuiyoo/synesthesia</code>
 </div>

@@ -2,8 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>synesthesia — 各 Phase で何をやっているか</title>
-<meta name="description" content="1つの意味ベクトルから画像・音声・3Dを引き出す自由研究 synesthesia の Phase 1〜11 概要スライド。後半は拡散モデルの内部表現を「層 × ノイズ水準」で地図化し、対照実験で resize artifact 仮説を立証した記録。">
+<title>synesthesia — 画像 AI の「頭の中」の話</title>
+<meta name="description" content="自由研究 synesthesia の「ぜんぶ人間語」スライド。画像 AI（拡散モデル）の中身を輪切りにして、意味がどこに詰まっているかを地図化した話。対照実験で「拡大倍率」が支配的な因子だと判明した経緯まで。">
 
 <link rel="stylesheet" href="shared/theme.css">
 <script src="shared/deck-stage.js"></script>
@@ -16,11 +16,11 @@
   <!-- 1 — 表紙 -->
   <section data-label="Cover — synesthesia">
     <div class="cover">
-      <div class="cover-eyebrow">自由研究プロジェクト · Phase 1〜11 概要</div>
+      <div class="cover-eyebrow">自由研究 · 画像 AI の頭の中を覗く</div>
       <h1 class="cover-title">synesthesia</h1>
       <p class="cover-subtitle">
-        前半: 「りんご」の意味ベクトルから画像・音・3Dを生み出す。<br>
-        後半: 拡散モデルの内部を解剖し、「層 × ノイズ水準」を地図化する。
+        画像 AI（拡散モデル）の中身を「輪切り」にして、<br>
+        意味がどこに詰まっているかを地図化した話。
       </p>
     </div>
     <div class="brand">
@@ -29,481 +29,394 @@
     </div>
   </section>
 
-  <!-- 2 — プロジェクトの問い -->
-  <section data-label="問い — すべてはベクトル">
+  <!-- 2 — 一行で言うと -->
+  <section data-label="一行で言うと — 真ん中が濃い、でも前処理で動く">
     <div class="meta-line">
-      <span><span class="accent">導入</span> · プロジェクトの問い</span>
-      <span>02 / 17</span>
+      <span><span class="accent">導入</span> · このスライドの主役メッセージ</span>
+      <span>02 / 15</span>
     </div>
     <div class="content">
-      <div class="content-eyebrow">このプロジェクトの問い</div>
-      <h2 class="content-title">すべては「ベクトル」で表せ、<br>そこから生成できる</h2>
-      <p class="content-subtitle">
-        現代AIの本質を、「りんご」を題材に手を動かして確かめる。
+      <div class="content-eyebrow">一行で言うと</div>
+      <span class="pullquote-mark">"</span>
+      <p class="pullquote">
+        画像 AI の中身は<em>「真ん中の層」</em>に意味が一番濃く詰まっていた。<br>
+        でも「ピタッとどこ？」は<em>画像の拡大倍率</em>で動くと、対照実験で分かった。
       </p>
-      <hr class="rule">
-      <div class="cols-2">
-        <div>
-          <div class="col-label">理解（encode）</div>
-          <div class="col-body"><p>言葉も画像も音も、共通の「数字の列（ベクトル）」に変換できる。</p></div>
-        </div>
-        <div>
-          <div class="col-label">生成（decode）</div>
-          <div class="col-body"><p>そのベクトルから逆に、画像・音声・3Dを生み出せる。</p></div>
-        </div>
-      </div>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>導入</span></div>
-  </section>
-
-  <!-- 3 — 全体像 -->
-  <section data-label="全体像 — ImageBindと生成器">
-    <div class="meta-line">
-      <span><span class="accent">導入</span> · 全体像</span>
-      <span>03 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">全体像</div>
-      <h2 class="content-title">ImageBind が「理解」、生成器が「生成」</h2>
-      <hr class="rule">
-      <pre style="font-family: var(--font-mono, monospace); font-size: 26px; line-height: 1.7; color: var(--ink, #2b2622); background: var(--clay-haze, #f4e9e3); padding: 30px 40px; border-radius: 12px; margin: 0;">  入力（テキスト / 画像 / 音）
-        │
-        ▼
-   [ ImageBind ]  ── 理解：意味を1024次元ベクトルに
-        │
-   共通ベクトル（意味の座標）
-   ┌────┴──────┬──────────┐
-   ▼           ▼          ▼
- [unCLIP]  [AudioLDM]  [Shap-E]  ── 生成
-  画像        音声        3D</pre>
-      <p class="aside">
-        ※ ImageBind が入口、unCLIP / AudioLDM / Shap-E が出口。共通ベクトルが両者を繋ぐ。
+      <p class="aside" style="margin-top: 48px;">
+        以下、これがどういう意味か、どう確かめたか、なぜ面白いかを順番に話します。
       </p>
     </div>
     <div class="brand"><span>synesthesia</span><span>導入</span></div>
   </section>
 
-  <!-- 4 — Phase 1 -->
-  <section data-kind="main" data-label="Phase 1 — 概念をベクトルに">
+  <!-- 3 — プロジェクト全体像 -->
+  <section data-label="プロジェクトの全体像 — 前半/後半">
     <div class="meta-line">
-      <span><span class="accent">Phase 1</span> · 概念をベクトルに</span>
-      <span>04 / 17</span>
+      <span><span class="accent">全体像</span> · このプロジェクト何やってた？</span>
+      <span>03 / 15</span>
     </div>
     <div class="content">
-      <div class="content-eyebrow">Phase 1</div>
-      <div class="solution-header">
-        <div class="solution-num">01</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">概念をベクトルにする</h2>
-          <p class="content-subtitle" style="margin: 0;">「りんご」という意味を、1024個の数字に変換する。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <ul class="dashed">
-        <li><strong>何を</strong> テキスト「apple」を ImageBind に通す。</li>
-        <li><strong>どうやって</strong> ImageBind が意味を 1024次元の「点」に変換する。</li>
-        <li><strong>結果</strong> 「りんご」が空間の1つの座標になった（L2ノルム≈100）。</li>
-      </ul>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 1</span></div>
-  </section>
-
-  <!-- 5 — Phase 2 -->
-  <section data-kind="main" data-label="Phase 2 — ベクトルを見比べる">
-    <div class="meta-line">
-      <span><span class="accent">Phase 2</span> · マルチモーダル類似度</span>
-      <span>05 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 2</div>
-      <div class="solution-header">
-        <div class="solution-num">02</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトルを見比べる</h2>
-          <p class="content-subtitle" style="margin: 0;">複数の概念を並べ、意味の「地図」を描く。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <ul class="dashed">
-        <li><strong>何を</strong> 果物・動物・乗り物などをベクトル化し、総当たりで比較。</li>
-        <li><strong>どうやって</strong> コサイン類似度で「近さ」を測る。</li>
-        <li><strong>結果</strong> 画像の「りんご」とテキストの「apple」が最も近い — 別モダリティでも同じ意味は隣り合う。</li>
-      </ul>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 2</span></div>
-  </section>
-
-  <!-- 6 — Phase 3 -->
-  <section data-kind="main" data-label="Phase 3 — ベクトル→画像">
-    <div class="meta-line">
-      <span><span class="accent">Phase 3</span> · ベクトル→画像</span>
-      <span>06 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 3</div>
-      <div class="solution-header">
-        <div class="solution-num">03</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトル → 画像</h2>
-          <p class="content-subtitle" style="margin: 0;">意味の座標から、絵を描き出す。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <ul class="dashed">
-        <li><strong>何を</strong> ImageBind のベクトルを Stable unCLIP に渡す。</li>
-        <li><strong>どうやって</strong> 空間が整合 → ベクトルを生成器に<em>直接</em>渡せる。</li>
-        <li><strong>結果</strong> ベクトルから赤いりんごの画像。補間で色が連続変化。</li>
-      </ul>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 3</span></div>
-  </section>
-
-  <!-- 7 — Phase 4 -->
-  <section data-kind="main" data-label="Phase 4 — ベクトル→音声">
-    <div class="meta-line">
-      <span><span class="accent">Phase 4</span> · ベクトル→音声</span>
-      <span>07 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 4</div>
-      <div class="solution-header">
-        <div class="solution-num">04</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトル → 音声</h2>
-          <p class="content-subtitle" style="margin: 0;">意味の座標から、音を生み出す。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <ul class="dashed">
-        <li><strong>何を</strong> AudioLDM の音声生成の途中で、ImageBind に「審判」させる。</li>
-        <li><strong>どうやって</strong> 目標ベクトルへ近づくよう<em>誘導(guidance)</em>する。</li>
-        <li><strong>結果</strong> 目標「犬の鳴き声」へ、コサイン類似度が 0.05→0.55 へ上昇。</li>
-      </ul>
-      <div style="margin-top: 20px;">
-        <div style="font-size: 13px; color: var(--ink-light); margin-bottom: 6px;">🔊 生成された音(ベクトル→音)</div>
-        <audio controls src="assets/audio/phase4_dog_barking.wav" style="width: 100%; max-width: 480px;"></audio>
-      </div>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 4</span></div>
-  </section>
-
-  <!-- 8 — Phase 5 -->
-  <section data-kind="main" data-label="Phase 5 — ベクトル→3D">
-    <div class="meta-line">
-      <span><span class="accent">Phase 5</span> · ベクトル→3D</span>
-      <span>08 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 5</div>
-      <div class="solution-header">
-        <div class="solution-num">05</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">ベクトル → 3D</h2>
-          <p class="content-subtitle" style="margin: 0;">意味の座標から、立体を立ち上げる。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <ul class="dashed">
-        <li><strong>何を</strong> ベクトル→画像→Shap-E で画像→3D、という<em>二段経路</em>。</li>
-        <li><strong>どうやって</strong> 経路が塞がれているため、別モダリティ(画像)を経由。</li>
-        <li><strong>結果</strong> ベクトルから赤い3Dオブジェクト(粗いが端から端まで動作)。</li>
-      </ul>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 5</span></div>
-  </section>
-
-  <!-- 9 — Phase 6 -->
-  <section data-kind="main" data-label="Phase 6 — 音→画像">
-    <div class="meta-line">
-      <span><span class="accent">Phase 6</span> · 共感覚プレイグラウンド</span>
-      <span>09 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 6</div>
-      <div class="solution-header">
-        <div class="solution-num">06</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">音 → 画像(共感覚)</h2>
-          <p class="content-subtitle" style="margin: 0;">音だけを手がかりに、その正体を絵にする。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <ul class="dashed">
-        <li><strong>何を</strong> 音声を ImageBind でベクトル化し、画像を生成。</li>
-        <li><strong>どうやって</strong> 「音のベクトル」を Phase 3 の経路に流す。</li>
-        <li><strong>結果</strong> 犬の声→犬、鳥のさえずり→鳥。プロジェクト名「共感覚」を文字どおり実現。</li>
-      </ul>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 6</span></div>
-  </section>
-
-  <!-- 10 — Phase 7 統合デモ -->
-  <section data-kind="main" data-label="Phase 7 — 統合デモ りんごぜんぶ">
-    <div class="meta-line">
-      <span><span class="accent">Phase 7</span> · 統合デモ(集大成)</span>
-      <span>10 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 7 — 集大成</div>
-      <h2 class="content-title" style="margin: 0 0 8px 0;">りんご、ぜんぶ — 1つの意味の4つの姿</h2>
-      <p class="content-subtitle" style="margin: 0 0 20px 0;">
-        概念「apple」を、ベクトル・画像・3D・音 で一望する統合デモ。
-      </p>
-      <div style="display: flex; gap: 48px; align-items: center;">
-        <img src="assets/integrated_panel.png" alt="りんごの統合パネル"
-             style="width: 520px; border-radius: 10px; flex-shrink: 0;">
-        <ul class="dashed" style="margin: 0;">
-          <li><strong>① ベクトル</strong> 1024次元を 32×32 ヒートマップ＝「指紋」に。</li>
-          <li><strong>② → 画像</strong> 同じベクトルから赤いりんご。</li>
-          <li><strong>③ → 3D</strong> その画像から3Dモデル。</li>
-          <li><strong>④ かじる音</strong> 音声波形として。</li>
-          <li><strong>正直な発見</strong> 画像・3Dは同じベクトル由来＝本当に統合。
-            音だけは類似度0.03＝弱いつながり。</li>
-        </ul>
-      </div>
-      <div style="margin-top: 16px;">
-        <div style="font-size: 13px; color: var(--ink-light); margin-bottom: 6px;">🔊 りんごをかじる音(テキスト直接生成・cos 0.03)</div>
-        <audio controls src="assets/audio/phase7_apple_crunch.wav" style="width: 100%; max-width: 480px;"></audio>
-      </div>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 7</span></div>
-  </section>
-
-  <!-- 11 — Phase 8 りんごのベクトル→音 -->
-  <section data-kind="main" data-label="Phase 8 — りんごのベクトル→音">
-    <div class="meta-line">
-      <span><span class="accent">Phase 8</span> · りんごのベクトル→音</span>
-      <span>11 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 8</div>
-      <div class="solution-header">
-        <div class="solution-num">08</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">りんごのベクトルを、無理やり音にする</h2>
-          <p class="content-subtitle" style="margin: 0;">Phase 7 で浮いていた音を、ベクトルの子にする。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <ul class="dashed">
-        <li><strong>何を</strong> Phase 4 の guidance を流用し、目標を「a red apple」のベクトルに差し替え。</li>
-        <li><strong>どうやって</strong> AudioLDM の生成途中で、りんごのベクトルへ近づくよう誘導。</li>
-        <li><strong>結果</strong> 到達コサイン類似度 0.30 — Phase 7 の別生成音(0.03)の約10倍。</li>
-        <li><strong>正直な発見</strong> 音も「1つのベクトルの子」にできる。ただし犬(0.55)より低く、物体の音はベクトルへ寄りにくい。</li>
-      </ul>
-      <div style="margin-top: 16px;">
-        <div style="font-size: 13px; color: var(--ink-light); margin-bottom: 6px;">🔊 りんごのベクトル→音(guidance・cos 0.30)— Phase 7 の音と聴き比べてみる</div>
-        <audio controls src="assets/audio/phase8_apple_vector_to_audio.wav" style="width: 100%; max-width: 480px;"></audio>
-      </div>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 8</span></div>
-  </section>
-
-  <!-- 12 — 章転換: 中を覗く -->
-  <section data-label="後半 — 中を覗く(Phase 9以降)">
-    <div class="meta-line">
-      <span><span class="accent">後半 開始</span> · 中を覗く</span>
-      <span>12 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">後半: Phase 9 以降</div>
-      <h2 class="content-title">「使う」から「中身を観察する」へ</h2>
-      <p class="content-subtitle">
-        前半は生成 AI を組み合わせて遊んだ。後半は<strong>その中身を解剖して、何が起きているかを地図にする</strong>。
-      </p>
+      <div class="content-eyebrow">プロジェクトの全体像</div>
+      <h2 class="content-title">前半は「生成」、<br>後半は「中身を解剖」</h2>
       <hr class="rule">
       <div class="cols-2">
         <div>
-          <div class="col-label">問い</div>
-          <div class="col-body"><p>拡散モデルは <strong>ノイズから少しずつデータを復元</strong> する。途中で「何を表現しているか」を、モデル自身は知っているのか？ 知っているなら <strong>どの層 + どのノイズ水準</strong> で最も鮮明なのか？</p></div>
-        </div>
-        <div>
-          <div class="col-label">方法 (emergence map)</div>
-          <div class="col-body"><p>各 <strong>層 × ノイズ水準</strong> のベクトルを forward hook で取り出し、シンプルな線形分類器(linear probe)で<em>クラス分類できるか</em>を測る。結果を <strong>heatmap(地図)</strong> にする。</p></div>
-        </div>
-      </div>
-      <p class="aside">
-        ※ Phase 10 (音響、SAO DiT) と Phase 11 (画像、SD U-Net) の 2 モダリティで同じ実験。共通構造があれば「拡散モデルに普遍的な性質」が見えるはず。
-      </p>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>後半 開始</span></div>
-  </section>
-
-  <!-- 13 — Phase 10 音響 DiT -->
-  <section data-kind="main" data-label="Phase 10 — 音響 DiT の中段 plateau">
-    <div class="meta-line">
-      <span><span class="accent">Phase 10</span> · 音響モデル DiT の解剖</span>
-      <span>13 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 10</div>
-      <div class="solution-header">
-        <div class="solution-num">10</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">音響モデルの中段に分類情報が集中する</h2>
-          <p class="content-subtitle" style="margin: 0;">Stable Audio Open Small (16 層 DiT) × 4 音響ドメインで地図化。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <div style="display: flex; gap: 36px; align-items: flex-start;">
-        <div style="flex: 1;">
-          <ul class="dashed" style="margin: 0;">
-            <li><strong>何を</strong> 16 層 × 10 timestep の grid で linear probe accuracy を測定。</li>
-            <li><strong>どうやって</strong> 4 ドメインで実験: ESC-50 (環境音) / Speech Commands (単語) / FMA-small (音楽ジャンル、artist-disjoint) / NSynth (楽器音色)。</li>
-            <li><strong>結果</strong> <strong>中段 L8-12 に分類情報の plateau</strong> が 4 ドメインで再現。ただし peak の位置はタスク依存。</li>
-            <li><strong>正直な発見</strong> 当初仮説「L10 中段が普遍 peak」は <strong>NSynth (楽器音色) で L15 (深層) peak</strong> が出て訂正。peak 層は<em>タスクの抽象度</em>に依存する。</li>
-          </ul>
-        </div>
-        <table style="border-collapse: collapse; font-size: 14px; flex-shrink: 0;">
-          <tr><th style="background: var(--clay-haze); padding: 6px 10px; text-align: left; color: var(--clay-deep);">Dataset</th><th style="background: var(--clay-haze); padding: 6px 10px; color: var(--clay-deep);">best</th><th style="background: var(--clay-haze); padding: 6px 10px; color: var(--clay-deep);">acc</th></tr>
-          <tr><td style="padding: 5px 10px; border-bottom: 1px solid var(--rule);">ESC-50 (環境音)</td><td style="padding: 5px 10px; text-align: center; border-bottom: 1px solid var(--rule);">L10/t=0.2</td><td style="padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--rule);">0.794</td></tr>
-          <tr><td style="padding: 5px 10px; border-bottom: 1px solid var(--rule);">Speech (単語)</td><td style="padding: 5px 10px; text-align: center; border-bottom: 1px solid var(--rule);">L10/t=0.2</td><td style="padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--rule);">0.596</td></tr>
-          <tr><td style="padding: 5px 10px; border-bottom: 1px solid var(--rule);">FMA (音楽)</td><td style="padding: 5px 10px; text-align: center; border-bottom: 1px solid var(--rule);">L10/t=0.0</td><td style="padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--rule);">0.476</td></tr>
-          <tr><td style="padding: 5px 10px;">NSynth (楽器音色)</td><td style="padding: 5px 10px; text-align: center;"><strong>L15/t=0.0</strong></td><td style="padding: 5px 10px; text-align: right;"><strong>0.633</strong></td></tr>
-        </table>
-      </div>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 10</span></div>
-  </section>
-
-  <!-- 14 — Phase 11a-d 画像モダリティへ横展開 -->
-  <section data-kind="main" data-label="Phase 11a-d — 画像 SD U-Net で同じ実験">
-    <div class="meta-line">
-      <span><span class="accent">Phase 11a-d</span> · 画像 SD U-Net への横展開</span>
-      <span>14 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 11a-d</div>
-      <div class="solution-header">
-        <div class="solution-num">11</div>
-        <div>
-          <h2 class="content-title" style="margin: 0 0 16px 0;">画像モデルでも中段 plateau が再現した</h2>
-          <p class="content-subtitle" style="margin: 0;">Stable Diffusion v1.5 (U-Net) の 9 stage × 12 timestep で同じ地図化。</p>
-        </div>
-      </div>
-      <hr class="rule">
-      <div style="display: flex; gap: 36px; align-items: flex-start;">
-        <div style="flex: 1;">
-          <ul class="dashed" style="margin: 0 0 12px 0;">
-            <li><strong>11a/11b</strong>: CIFAR-100 (mid/t=200, acc 0.62) と Tiny ImageNet (mid/t=275, acc 0.31) で <strong>mid 中段 plateau</strong> が両 dataset で再現。</li>
-            <li><strong>11c</strong>: timestep を細かく (12 点) すると、<strong>peak は単一でなく broad plateau</strong> (t=200〜350、logSNR ≈ 0 付近)。mid/t=200 vs mid/t=300 が有意差なし。</li>
-            <li><strong>11d (pool ablation)</strong>: mean / max / mean+std / adaptive_2x2 の 4 種で <strong>plateau 構造は全 pool で再現</strong>。pooling artifact ではない。</li>
-            <li><strong>当時の解釈</strong> 「中段 plateau は普遍、peak の絶対位置は dataset 依存」 — のちに対照実験で訂正される。</li>
-          </ul>
-        </div>
-        <figure style="margin: 0; flex-shrink: 0;">
-          <img src="assets/phase11d-pool-ablation.png" alt="Phase 11d pool ablation 4 pool 並列 heatmap" style="width: 540px; border-radius: 8px; border: 1px solid var(--rule);">
-          <figcaption style="font-size: 11px; color: var(--ink-light); text-align: center; margin-top: 6px;">Phase 11d: 4 pool すべてで mid stage が他より高い構造を維持</figcaption>
-        </figure>
-      </div>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 11a-d</span></div>
-  </section>
-
-  <!-- 15 — Phase 11e + 11e-bis 対照実験 (クライマックス) -->
-  <section data-kind="main" data-label="Phase 11e + 11e-bis — 対照実験のクライマックス">
-    <div class="meta-line">
-      <span><span class="accent">Phase 11e + 11e-bis</span> · 対照実験で resize artifact 立証</span>
-      <span>15 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">Phase 11e + 11e-bis — クライマックス</div>
-      <h2 class="content-title" style="margin: 0 0 8px 0;">「dataset 依存」は誤りだった — 真犯人は resize 倍率</h2>
-      <p class="content-subtitle" style="margin: 0 0 16px 0;">
-        同じ Caltech-101 を、resize 倍率だけ変えて並走 → equivalence test の判定が反転。
-      </p>
-      <hr class="rule" style="margin: 12px 0;">
-      <div style="display: flex; gap: 24px; align-items: flex-start;">
-        <figure style="margin: 0; flex-shrink: 0;">
-          <img src="assets/phase11e-caltech-2x3.png" alt="Phase 11e Caltech-101 2.3x resize heatmap" style="width: 420px; border-radius: 8px; border: 2px solid var(--clay);">
-          <figcaption style="font-size: 11px; color: var(--clay-deep); text-align: center; margin-top: 4px; font-weight: 600;">Phase 11e: Caltech-101 を 2.3× resize → ✅ equivalence 合格</figcaption>
-        </figure>
-        <figure style="margin: 0; flex-shrink: 0;">
-          <img src="assets/phase11e-bis-caltech-16x.png" alt="Phase 11e-bis Caltech-101 16x resize heatmap" style="width: 420px; border-radius: 8px; border: 2px solid var(--ink-light);">
-          <figcaption style="font-size: 11px; color: var(--ink-light); text-align: center; margin-top: 4px; font-weight: 600;">Phase 11e-bis: 同じ Caltech-101 を 32→512 (16×) → ❌ 不合格</figcaption>
-        </figure>
-        <div style="flex: 1; font-size: 14px;">
-          <ul class="dashed" style="margin: 0;">
-            <li><strong>制御変数</strong> dataset・class・画像内容を完全に固定、<em>変えるのは前処理の resize 倍率だけ</em>。</li>
-            <li><strong>判定の反転</strong> 2.3× だと CI [-0.006, +0.029] で <strong>equivalent</strong>、16× だと CI [-0.013, +0.037] で <strong>不合格</strong>。</li>
-            <li><strong>立証された事実</strong> Phase 11c-bis (CIFAR-100, 16×) の不合格は <em>dataset 特性ではなく resize artifact</em> が原因。</li>
-            <li><strong>構造は不変</strong> mid plateau の存在は両条件で再現、変わるのは <em>absolute acc と peak の絶対位置</em>。</li>
-          </ul>
-        </div>
-      </div>
-      <p class="aside" style="margin-top: 14px;">
-        ※ 同一の問いに 3 回 (Phase 11c-bis / 11e / 11e-bis) 並走させた対照実験で、唯一の変数を resize 倍率に絞り込んだ — 研究シリーズで最も clean な切り分け。
-      </p>
-    </div>
-    <div class="brand"><span>synesthesia</span><span>Phase 11e + 11e-bis</span></div>
-  </section>
-
-  <!-- 16 — 方法論 / Codex 協働 -->
-  <section data-label="方法論 — 主張の精度を上げる仕掛け">
-    <div class="meta-line">
-      <span><span class="accent">方法論</span> · 主張の精度を上げる仕掛け</span>
-      <span>16 / 17</span>
-    </div>
-    <div class="content">
-      <div class="content-eyebrow">方法論 — 検証の厳密さ</div>
-      <h2 class="content-title">「気づかなかったら結論を間違えていた」工夫</h2>
-      <p class="content-subtitle">
-        研究を通して、主張の強さを慎重に管理する仕掛けを積み上げた。
-      </p>
-      <hr class="rule">
-      <div class="cols-2">
-        <div>
-          <div class="col-label">統計的精度を上げる</div>
+          <div class="col-label">前半 (Phase 1〜7)</div>
           <div class="col-body">
-            <ul class="dashed" style="margin: 4px 0;">
-              <li><strong>事前指定セル + paired bootstrap</strong> winner's curse を回避し、「事前に決めた検定」と「探索的 best」を明示分離。</li>
-              <li><strong>equivalence test (δ=±0.03)</strong> 「有意差なし(ns)」は「同等」ではない。CI が事前指定の幅に収まれば <em>equivalent</em>。</li>
-              <li><strong>sanity checks</strong> label permutation / random-init U-Net / artist-disjoint split。</li>
-            </ul>
+            <p>「りんご」という<strong>意味のベクトル</strong>1 本から、画像・音・3D を生み出す。<br>
+            つまり「AI はベクトルで世界を表現している」を手で触って確かめる。</p>
           </div>
         </div>
         <div>
-          <div class="col-label">AI 協働下での検証責任</div>
+          <div class="col-label">後半 (Phase 10〜11、ここが本題)</div>
           <div class="col-body">
-            <ul class="dashed" style="margin: 4px 0;">
-              <li><strong>外部レビュー相当のチェック</strong> 仮説設計・解釈・主張の強さを複数回チェック。</li>
-              <li><strong>主張トーンの段階修正</strong> 「dataset 跨ぎで普遍」→「自然画像内で再現」→「resize 倍率に依存」、と段階的に弱める。</li>
-              <li><strong>検証責任は自分で</strong> 生成 AI は実装・レビュー補助、仮説設定と最終判断は自分で管理。</li>
-            </ul>
+            <p>生成 AI の<strong>頭の中</strong>を分解する。<br>
+            「意味の情報はどこの層に、どのタイミングで濃く入っているのか？」を地図化する。</p>
           </div>
         </div>
       </div>
-      <p class="aside" style="margin-top: 12px;">
-        ※ Phase 11c-bis で equivalence test を導入していなければ、「ns だから plateau」と書いて Phase 11e/11e-bis の対照実験を組まずに終わっていた可能性が高い。<em>仕組みが結論の精度を決定的に上げた</em>。
-      </p>
+      <p class="aside">→ このスライドは <strong>後半</strong> の話が中心。前半は「触ってみた」、後半は「中を覗いてみた」。</p>
     </div>
-    <div class="brand"><span>synesthesia</span><span>方法論</span></div>
+    <div class="brand"><span>synesthesia</span><span>全体像</span></div>
   </section>
 
-  <!-- 17 — 最終まとめ (拡張版) -->
-  <section data-label="まとめ — 通底する学び (拡張版)">
+  <!-- 4 — 拡散モデルって何？ -->
+  <section data-label="拡散モデルって何？ — ノイズから絵、積み木">
     <div class="meta-line">
-      <span><span class="accent">まとめ</span> · 通底する学び</span>
-      <span>17 / 17</span>
+      <span><span class="accent">背景</span> · 拡散モデルって何？</span>
+      <span>04 / 15</span>
     </div>
     <div class="content">
-      <div class="content-eyebrow">プロジェクト全体のまとめ</div>
-      <h2 class="content-title">意味は「幾何学」になり、内部には「地図」がある</h2>
-      <p class="content-subtitle">
-        Phase 1〜11 を通して見えた、4 つの学び。
-      </p>
+      <div class="content-eyebrow">背景知識（30秒で）</div>
+      <h2 class="content-title">拡散モデルは<br>「ノイズを少しずつ取って絵にする」AI</h2>
       <hr class="rule">
-      <ul class="dashed">
-        <li><strong>意味は幾何学になる (Phase 1-3)</strong> 言葉も絵も音も、共通空間の「点」になり、近さが意味を表す。</li>
-        <li><strong>理解と生成は別の能力、繋ぎ方は3通り (Phase 3-8)</strong> ①直接渡す ②誘導 ③二段経由。出口がどんなベクトルを受け付けるかで決まる。</li>
-        <li><strong>拡散モデルの内部には「中段 plateau」がある (Phase 10-11)</strong> 音響 (DiT) と画像 (U-Net) の双方で、中段の層 × 中等ノイズ域に分類情報が集中する構造が、検証した条件の範囲で再現的に観察された。</li>
-        <li><strong>主張の精度は「気づかせる仕掛け」で決まる (方法論)</strong> equivalence test と対照実験 (Phase 11e + 11e-bis) で「dataset 依存」→「resize 倍率が支配的」と訂正できた。<em>同じ問いを違う角度から繰り返すことで、最初の解釈が間違っていたとき気づける</em>。</li>
-      </ul>
-      <p class="aside" style="margin-top: 12px;">
-        ※ 「ベクトルで世界を表現する」という現代 AI の仕組みを、使ってみる → 中身を覗く → 観察を厳密化する、の三段で体験した記録。
+      <div class="prose">
+        <p>① ザラザラのノイズ画像から始める。② 何段階かに分けてノイズを少しずつ取る。③ 最後に絵になる。これが Stable Diffusion の基本動作。</p>
+        <p>そして中身は <strong>9 つの「層」</strong> が積み木みたいに重なっている（U-Net という形）。入り口寄りの層もあれば、出口寄りの層もあり、「真ん中」の層もある。</p>
+      </div>
+      <div style="margin-top: 48px; padding: 36px 48px; background: var(--cream-soft); border-left: 4px solid var(--clay); font-family: var(--font-mono); font-size: 22px; line-height: 1.9; color: var(--ink-2);">
+        ノイズ画像 → [層1] → [層2] → [層3] → … → [層9] → きれいな絵<br>
+        <span style="color: var(--ink-light); font-size: 18px;">　　　　　　　　　↑　　 ↑　 　↑　　　　　　 ↑</span><br>
+        <span style="color: var(--clay-deep); font-weight: 600;">　　　　　　 各層の途中の状態を、こっそり取り出せる</span>
+      </div>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>背景</span></div>
+  </section>
+
+  <!-- 5 — やったこと(人間語) -->
+  <section data-label="やったこと — 層を輪切りにして当てさせる">
+    <div class="meta-line">
+      <span><span class="accent">方法</span> · 何をどうやって調べた？</span>
+      <span>05 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">方法（人間語で）</div>
+      <h2 class="content-title">各層を「輪切り」にして、<br>そこから何が当たるか試す</h2>
+      <hr class="rule">
+      <div class="prose">
+        <p>各層 × 各ノイズ段階で、「途中の状態」を取り出す。その状態だけを見て、<strong>シンプルな分類器</strong>に「これは犬？猫？車？」を当てさせる。</p>
+        <p><strong>当たる率が高い場所 ＝ 意味の情報が濃い場所</strong>。<br>
+        <strong>当たる率が低い場所 ＝ 意味の情報が薄い場所</strong>。</p>
+      </div>
+      <div style="margin-top: 40px;">
+        <div class="cols-2">
+          <div>
+            <div class="col-label">9 層 × 12 ノイズ段階</div>
+            <div class="col-body"><p>= <strong>84 マスの「地図」</strong> ができる。これが研究のメインの絵。</p></div>
+          </div>
+          <div>
+            <div class="col-label">分類器はシンプルなものに固定</div>
+            <div class="col-body"><p>分類器が賢すぎると「層に情報があったのか、分類器が頑張ったのか」が分からなくなるので、<strong>1 次関数だけ</strong>に絞る（線形プローブ）。</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>方法</span></div>
+  </section>
+
+  <!-- 6 — 結果の地図 -->
+  <section data-label="結果の地図 — 84マスのヒートマップ">
+    <div class="meta-line">
+      <span><span class="accent">観察</span> · これが研究のメインの絵</span>
+      <span>06 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">観察 — 84 マスの地図</div>
+      <h2 class="content-title">こうやって作った地図がコレ</h2>
+      <hr class="rule">
+      <div style="display: grid; grid-template-columns: auto 1fr; gap: 56px; align-items: center; margin-top: 16px;">
+        <img src="assets/phase11a-cifar100.png" alt="Phase 11a CIFAR-100 emergence heatmap" style="width: 720px; border-radius: 8px; border: 1px solid var(--rule);">
+        <div class="col-body">
+          <p style="font-size: 28px; line-height: 1.6;">
+            縦軸が <strong>9 つの層</strong>（上が入り口、下が出口）。<br>
+            横軸が <strong>ノイズの量</strong>（左がほぼ純粋なノイズ、右がほぼ完成した絵）。</p>
+          <p style="font-size: 28px; line-height: 1.6;">
+            色が濃い（赤い）ほど「ここから当てやすい ＝ 意味が濃い」。</p>
+          <p style="font-size: 24px; color: var(--ink-mute); margin-top: 24px;">
+            → 次のスライドで、これを見てわかったことを話す。</p>
+        </div>
+      </div>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>観察</span></div>
+  </section>
+
+  <!-- 7 — 真ん中が濃い -->
+  <section data-label="見えたこと — 真ん中が一番濃い">
+    <div class="meta-line">
+      <span><span class="accent">発見</span> · 意外な場所に意味が集中</span>
+      <span>07 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">発見</div>
+      <h2 class="content-title"><em>「真ん中の層」</em>に、意味が<br>一番濃く詰まっていた</h2>
+      <hr class="rule">
+      <div class="matrix matrix-2" style="grid-template-columns: 1fr 1fr; margin-top: 24px; max-width: 1500px;">
+        <div class="m-cell m-head">どこ？</div>
+        <div class="m-cell m-head">当たる率</div>
+
+        <div class="m-cell m-row">入り口（浅い層）</div>
+        <div class="m-cell">そこそこ</div>
+
+        <div class="m-cell m-row m-hi">真ん中の層</div>
+        <div class="m-cell m-hi"><strong>一番高い！</strong></div>
+
+        <div class="m-cell m-row">出口（深い層）</div>
+        <div class="m-cell">そこそこ</div>
+
+        <div class="m-cell m-row">ノイズが多すぎる時</div>
+        <div class="m-cell">当たらない（当然）</div>
+
+        <div class="m-cell m-row">ノイズがほぼ無い時</div>
+        <div class="m-cell"><strong>意外と当たらない</strong></div>
+      </div>
+      <p class="aside" style="margin-top: 32px;">
+        「入り口と出口の中間が一番濃い」。両端ではなく <strong>真ん中</strong>。これが今回の研究の核心メッセージ。
       </p>
     </div>
-    <div class="brand"><span>synesthesia</span><span>End</span></div>
+    <div class="brand"><span>synesthesia</span><span>発見</span></div>
+  </section>
+
+  <!-- 8 — たまたまかも？を5回潰した -->
+  <section data-label="たまたま？を5回潰した — 再現性チェック">
+    <div class="meta-line">
+      <span><span class="accent">検証</span> · 「たまたま」じゃないかを確認</span>
+      <span>08 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">検証 — 同じことが他でも起きるか？</div>
+      <h2 class="content-title">「たまたまでしょ？」を<br>5 回、別条件で潰した</h2>
+      <hr class="rule">
+      <div class="matrix matrix-3" style="grid-template-columns: 220px 1fr 200px; margin-top: 16px; max-width: 1600px;">
+        <div class="m-cell m-corner"></div>
+        <div class="m-cell m-head">何を変えた？</div>
+        <div class="m-cell m-head">真ん中が濃い？</div>
+
+        <div class="m-cell m-row">Phase 10</div>
+        <div class="m-cell">画像 → <strong>音声 AI</strong> に丸ごと変えた</div>
+        <div class="m-cell"><strong>✅ 同じ</strong></div>
+
+        <div class="m-cell m-row">Phase 11a</div>
+        <div class="m-cell">CIFAR-100 という別の画像セット</div>
+        <div class="m-cell"><strong>✅ 同じ</strong></div>
+
+        <div class="m-cell m-row">Phase 11b</div>
+        <div class="m-cell">Tiny ImageNet という別の画像セット</div>
+        <div class="m-cell"><strong>✅ 同じ</strong></div>
+
+        <div class="m-cell m-row">Phase 11c</div>
+        <div class="m-cell">ノイズ段階を細かく 12 個に刻む</div>
+        <div class="m-cell"><strong>✅ 同じ</strong></div>
+
+        <div class="m-cell m-row">Phase 11d</div>
+        <div class="m-cell">層の取り出し方を 4 種類変える</div>
+        <div class="m-cell"><strong>✅ 同じ</strong></div>
+      </div>
+      <p class="aside" style="margin-top: 32px;">
+        「真ん中が濃い」という <strong>構造</strong> は、画像でも音でも、データを変えても、計算方法を変えても、繰り返し出てくる。1 回きりの偶然ではない。
+      </p>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>検証</span></div>
+  </section>
+
+  <!-- 9 — でもピーク位置は揺れた -->
+  <section data-label="でも「ピタッとどこ？」は揺れた">
+    <div class="meta-line">
+      <span><span class="accent">疑問</span> · 構造は同じ、でも数字は動く</span>
+      <span>09 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">困った発見</div>
+      <h2 class="content-title">「真ん中が濃い」は再現。<br>でも<em>「ピタッとどこ？」</em>は条件で動く</h2>
+      <hr class="rule">
+      <div class="prose">
+        <p>「真ん中が濃い」のは再現した。でも「<strong>じゃあ第 4 層？第 5 層？正確にどこ？</strong>」という細かいところは、条件を変えると微妙に動いた。</p>
+        <p>最初は「<strong>データセットの違い</strong>のせいだろう」と考えた。CIFAR と ImageNet と Caltech は画像の中身が違うから、ピーク位置が動くのは当然、と。</p>
+        <p style="color: var(--clay-deep); font-weight: 600;">→ でも、それは本当の犯人ではなかった。</p>
+      </div>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>疑問</span></div>
+  </section>
+
+  <!-- 10 — section break -->
+  <section data-label="対照実験 — クライマックス">
+    <div class="section-break">
+      <div class="section-number">— 対照実験のクライマックス —</div>
+      <h2 class="section-title">同じデータで、<br>「拡大倍率」だけ変えてみた。</h2>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>10 / 15</span></div>
+  </section>
+
+  <!-- 11 — 対照実験のセットアップ -->
+  <section data-label="対照実験のセットアップ">
+    <div class="meta-line">
+      <span><span class="accent">対照実験</span> · たった 1 つだけ変える</span>
+      <span>11 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">対照実験 (Phase 11e + 11e-bis)</div>
+      <h2 class="content-title">同じ画像セットで、<br><em>拡大倍率だけ</em>を変える</h2>
+      <hr class="rule">
+      <div class="prose">
+        <p>Stable Diffusion は内部的に <strong>512×512</strong> の画像を扱う設計。なので、もとの画像が小さいと拡大して入れる必要がある。この「拡大倍率」が結果を歪めているのでは？という仮説を立てた。</p>
+      </div>
+      <div style="margin-top: 32px; padding: 36px 48px; background: var(--cream-soft); border-left: 4px solid var(--clay); font-family: var(--font-mono); font-size: 22px; line-height: 2.0;">
+        <strong style="color: var(--clay-deep);">Phase 11e:</strong>　Caltech-101 を <strong>2.3 倍</strong>に拡大して SD に入れる → ピーク位置 <strong>A</strong><br>
+        <strong style="color: var(--clay-deep);">Phase 11e-bis:</strong>　同じ Caltech-101 を <strong>16 倍</strong>に拡大して SD に入れる → ピーク位置 <strong>B</strong>
+      </div>
+      <p class="aside" style="margin-top: 32px;">
+        画像も、データセットも、種類数も <strong>完全に同じ</strong>。違うのは「拡大倍率」だけ。これで「データセットのせい」なのか「倍率のせい」なのかが切り分けられる。
+      </p>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>対照実験</span></div>
+  </section>
+
+  <!-- 12 — 結果(heatmap 2枚並列) -->
+  <section data-label="結果 — 倍率を変えるとピークが動く">
+    <div class="meta-line">
+      <span><span class="accent">結果</span> · 倍率だけでピークが動いた</span>
+      <span>12 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">結果（クライマックス）</div>
+      <h2 class="content-title"><em>倍率を変えるだけ</em>で、<br>ピーク位置が動いた</h2>
+      <hr class="rule">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin-top: 24px; align-items: start;">
+        <div style="text-align: center;">
+          <img src="assets/phase11e-caltech-2x3.png" alt="Phase 11e Caltech-101 2.3x heatmap" style="width: 100%; max-width: 540px; border-radius: 8px; border: 2px solid var(--clay);">
+          <p style="margin-top: 16px; font-size: 24px; color: var(--ink); font-weight: 600;">2.3 倍に拡大</p>
+          <p style="margin-top: 4px; font-size: 22px; color: var(--ink-mute);">ピーク位置 <strong>A</strong>（合格 ✅）</p>
+        </div>
+        <div style="text-align: center;">
+          <img src="assets/phase11e-bis-caltech-16x.png" alt="Phase 11e-bis Caltech-101 16x heatmap" style="width: 100%; max-width: 540px; border-radius: 8px; border: 2px solid var(--ink-light);">
+          <p style="margin-top: 16px; font-size: 24px; color: var(--ink); font-weight: 600;">16 倍に拡大</p>
+          <p style="margin-top: 4px; font-size: 22px; color: var(--ink-mute);">ピーク位置 <strong>B</strong>（不合格 ❌）</p>
+        </div>
+      </div>
+      <p class="aside" style="margin-top: 32px; text-align: center;">
+        画像も中身も同じ。違うのは倍率だけ。なのにピークの場所が変わった。<br>
+        → <strong>犯人は「データセットの違い」ではなく「拡大倍率」</strong>。
+      </p>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>結果</span></div>
+  </section>
+
+  <!-- 13 — 意味 -->
+  <section data-label="で、何の意味があるの？">
+    <div class="meta-line">
+      <span><span class="accent">意味</span> · なぜこれが面白いのか</span>
+      <span>13 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">で、何の意味があるの？</div>
+      <h2 class="content-title">3 つのレイヤで面白い</h2>
+      <hr class="rule">
+      <div class="cols-3" style="margin-top: 32px;">
+        <div>
+          <div class="col-label">A. 学術的に</div>
+          <div class="col-body">
+            <p>画像 AI と音声 AI で、<strong>「真ん中で意味が一番濃くなる」</strong>という構造が共通で出てきた。「拡散モデルとは何か」を理解する手がかり。</p>
+          </div>
+        </div>
+        <div>
+          <div class="col-label">B. 実用的に</div>
+          <div class="col-body">
+            <p>拡散モデルから「意味のベクトル」を取り出して別タスクに使う時、<strong>取り出すのは真ん中の層</strong>がいい。ただし<strong>前処理の倍率を揃え</strong>ないと答えがブレる。</p>
+          </div>
+        </div>
+        <div>
+          <div class="col-label">C. プロセスとして</div>
+          <div class="col-body">
+            <p>「データセット依存」と結論しかけたところを、<strong>対照実験 1 本</strong>で覆した。最初の解釈に固執せず、仕掛けで原因を絞る面白さ。</p>
+          </div>
+        </div>
+      </div>
+      <p class="aside" style="margin-top: 40px;">
+        「発見の中身」だけじゃなく、「どう確かめたか」の方法論も研究の本体。Anthropic や Codex によるレビューを 3 回入れて、equivalence test や事前指定セルなど、論文調の検証フレームに育てた。
+      </p>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>意味</span></div>
+  </section>
+
+  <!-- 14 — 一言まとめ -->
+  <section data-label="一言まとめ">
+    <div class="meta-line">
+      <span><span class="accent">まとめ</span> · 一行で持って帰る</span>
+      <span>14 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">一言まとめ</div>
+      <span class="pullquote-mark">"</span>
+      <p class="pullquote">
+        画像 AI の<em>「真ん中の層」</em>に意味が濃い、<br>
+        は音でも画像でも何度も再現した。<br>
+        でも<em>「正確にどこ」</em>は、<br>
+        データの違いより<em>拡大倍率</em>で大きく動くと、<br>
+        対照実験で判明した。
+      </p>
+      <p class="aside" style="margin-top: 56px;">
+        この結論は <strong>「検証した条件の範囲で再現的に観察された」</strong> こと。動画や 3D など別モダリティで普遍と言うには、まだ追試が必要。そこは正直に書く。
+      </p>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>まとめ</span></div>
+  </section>
+
+  <!-- 15 — 次の一手 + クレジット -->
+  <section data-label="次の一手 + クレジット">
+    <div class="meta-line">
+      <span><span class="accent">次の一手</span> · どこに進む？</span>
+      <span>15 / 15</span>
+    </div>
+    <div class="content">
+      <div class="content-eyebrow">次の一手</div>
+      <h2 class="content-title">どこに進むか、3 つの選択肢</h2>
+      <hr class="rule">
+      <div class="cols-3" style="margin-top: 32px;">
+        <div>
+          <div class="col-label">A. 拡大倍率の検証を強化</div>
+          <div class="col-body">
+            <p>ImageNet 256+ など、もとから大きい画像セットで、倍率を変えずに追試する。「倍率が支配的」をさらに強く言えるようにする。</p>
+          </div>
+        </div>
+        <div>
+          <div class="col-label">B. 論文化 / 技術報告化</div>
+          <div class="col-body">
+            <p>Phase 10 + 11 の統合観察を、再現可能な技術報告にまとめる。ここで研究を一旦区切る選択。</p>
+          </div>
+        </div>
+        <div>
+          <div class="col-label">C. 動画 / 3D に拡張</div>
+          <div class="col-body">
+            <p>画像 + 音に続く第 3 のモダリティで、「真ん中が濃い」が本当に普遍かを試す。</p>
+          </div>
+        </div>
+      </div>
+      <hr class="rule" style="margin-top: 64px;">
+      <p class="aside" style="margin-top: 24px;">
+        <strong>使ったもの:</strong> Stable Diffusion v1.5（画像）、Stable Audio Open Small（音声）、Caltech-101 / CIFAR-100 / Tiny ImageNet（評価データ）、Kaggle T4 GPU。<br>
+        <strong>AI 協働:</strong> 実装補助・レビュー補助として生成 AI を使ったが、仮説設定・実験の採否・主張の範囲は自分で管理した。
+      </p>
+    </div>
+    <div class="brand"><span>synesthesia</span><span>2026</span></div>
   </section>
 
 </deck-stage>
